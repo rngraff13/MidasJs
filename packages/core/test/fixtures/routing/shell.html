@@ -1,0 +1,6 @@
+<nav>
+  <a class="home" link="/">Home</a>
+  <a class="user" [link]="'/users/' + 7" [class.active]="navigation.isActive('/users/7')">User 7</a>
+  <a class="external" link="/settings" target="_blank">New tab</a>
+</nav>
+<router-outlet></router-outlet>

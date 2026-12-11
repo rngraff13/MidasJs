@@ -1,0 +1,6 @@
+<p>{{ label.toFixed(2) }}</p>
+<p>{{ secret }}</p>
+<child-item [count]="label" [missing]="1" (picked)="pick($event)"></child-item>
+<mystery-box></mystery-box>
+<button (click)="nope()">x</button>
+<p [title]="items.map(i => i)"></p>

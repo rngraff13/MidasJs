@@ -1,0 +1,8 @@
+<span class="confirm">
+  <button *if="!pending" type="button" class="secondary" [disabled]="disabled" (click)="ask()">{{ label }}</button>
+  <span *if="pending" class="confirm-ask">
+    Sure?
+    <button type="button" (click)="confirm()">Yes</button>
+    <button type="button" class="secondary" (click)="cancel()">No</button>
+  </span>
+</span>

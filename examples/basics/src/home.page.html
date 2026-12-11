@@ -1,0 +1,13 @@
+<section class="card hero">
+  <h1>Your site and your app, one project</h1>
+  <p>This page is plain HTML written at build time, inside the public site's layout. It ships no
+    application JavaScript, only the island below.</p>
+  <p><a link="/pricing">See pricing</a> &middot; <a link="/blog">Read the blog</a> &middot;
+    <a link="/todos">Open the app</a>, which has its own layout.</p>
+</section>
+
+<section class="card">
+  <h2>An island</h2>
+  <p>This counter is rendered into the HTML, then mounted in the browser as a small application of its own.</p>
+  <app-counter island [start]="3"></app-counter>
+</section>

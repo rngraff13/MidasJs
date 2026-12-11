@@ -1,0 +1,9 @@
+<article class="card">
+  <div *if="post">
+    <h1>{{ post!.title }}</h1>
+    <p class="hint">Published {{ post!.published | date("full") }}</p>
+    <p *for="let paragraph of post!.body">{{ paragraph }}</p>
+  </div>
+  <h1 *if="!post">No post named {{ slug }}</h1>
+  <p class="hint"><a link="/blog">&larr; All posts</a></p>
+</article>

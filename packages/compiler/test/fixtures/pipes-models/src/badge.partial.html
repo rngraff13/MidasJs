@@ -1,0 +1,5 @@
+@PartialView
+@import { Customer } from "./models.js"
+@input customer: Customer
+
+<span>{{ customer.name | lower }}</span>

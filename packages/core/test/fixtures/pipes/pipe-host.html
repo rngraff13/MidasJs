@@ -1,0 +1,8 @@
+<p class="shout">{{ name | shout }}</p>
+<p class="args">{{ name | shout("?") | lower }}</p>
+<p class="stamp">{{ name | stamp }}</p>
+<p class="date">{{ greeting.when | date({ year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }, "en-US") }}</p>
+<p class="money">{{ 12.5 | currency("EUR", undefined, "en-US") }}</p>
+<p class="tick">{{ tick }}</p>
+<partial-label [text]="name | upper"></partial-label>
+<i *for="let item of items">{{ item | shout }}</i>

@@ -1,0 +1,7 @@
+<section class="card">
+  <h1>Audit log</h1>
+  <ul class="audit">
+    <li *for="let entry of entries">{{ $index + 1 }}. {{ entry }}</li>
+  </ul>
+  <p class="hint">Session unlocked: {{ session.unlocked }} (an AppModule service, seen from a nested lazy module). <a link="/admin">&larr; Admin</a></p>
+</section>

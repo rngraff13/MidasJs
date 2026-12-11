@@ -1,0 +1,7 @@
+<div class="row" [class.done]="todo.done">
+  <label>
+    <input type="checkbox" [checked]="todo.done" (change)="toggled.emit(todo)">
+    <a [link]="'/todos/' + todo.id">{{ todo.title }}</a>
+  </label>
+  <button class="link" [attr.aria-label]="'Remove ' + todo.title" (click)="removed.emit(todo)">×</button>
+</div>

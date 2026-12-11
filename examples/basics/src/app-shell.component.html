@@ -1,0 +1,14 @@
+<header class="app-header">
+  <a class="brand" link="/todos">Midas Basics <span class="badge">app</span></a>
+  <app-clock></app-clock>
+</header>
+
+<nav class="nav">
+  <a link="/todos" [class.active]="navigation.isActive('/todos')">Todos</a>
+  <a link="/playground" [class.active]="navigation.isActive('/playground')">Playground</a>
+  <a link="/admin" [class.active]="navigation.isActive('/admin')">Admin</a>
+  <span class="nav-divider"></span>
+  <a link="/">Public site</a>
+</nav>
+
+<router-outlet></router-outlet>

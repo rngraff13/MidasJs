@@ -1,0 +1,5 @@
+<form class="add" *if="!submitted" (submit)="$event.preventDefault(); submit()">
+  <input type="email" placeholder="you@example.com" [(value)]="email">
+  <button type="submit" [disabled]="!valid">Notify me about {{ plan }}</button>
+</form>
+<p class="hint" *if="submitted">Thanks! We will write to {{ email }} about the {{ plan }} plan.</p>

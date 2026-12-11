@@ -1,0 +1,10 @@
+<!-- Root view for runtime tests. -->
+<h1 [attr.data-name]="name">Hello {{ name }}!</h1>
+<input class="name" [(value)]="name">
+<input class="agree" type="checkbox" [(checked)]="agreed">
+<test-counter *if="showCounter" [start]="3" (changed)="onChanged($event)"></test-counter>
+<ul>
+  <li *for="let item of items" [attr.data-index]="$index">{{ $index }}: {{ item }}</li>
+</ul>
+<p class="last" *if="lastChange !== null">Last: {{ lastChange }}</p>
+<button class="rename" (click)="rename()">Rename</button>

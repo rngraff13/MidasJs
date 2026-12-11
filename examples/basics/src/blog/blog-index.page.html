@@ -1,0 +1,7 @@
+<section class="card">
+  <h1>Blog</h1>
+  <article class="post-summary" *for="let post of posts">
+    <h2><a [link]="'/blog/' + post.slug">{{ post.title }}</a></h2>
+    <p class="hint">{{ post.published | date("long") }}: {{ post.summary | excerpt(60) }}</p>
+  </article>
+</section>

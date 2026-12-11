@@ -1,0 +1,6 @@
+<ul>
+  <li *for="let todo of todos" [class.done]="todo.done">
+    <span>{{ $index + 1 }}. {{ todo.title }}</span>
+    <button *if="!todo.done" (click)="complete(todo)">Done</button>
+  </li>
+</ul>

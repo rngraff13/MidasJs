@@ -1,0 +1,7 @@
+<section class="card">
+  <h1>Playground</h1>
+  <app-counter [start]="counterStart" (changed)="onCountChanged($event)"></app-counter>
+  <app-step-counter [start]="0"></app-step-counter>
+  <p class="hint" *if="lastCount !== null">The page saw count {{ lastCount }} via an @Output().</p>
+  <p class="hint">Both counters inherit their view from the abstract CounterBase.</p>
+</section>

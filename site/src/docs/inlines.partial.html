@@ -1,0 +1,5 @@
+@PartialView
+@import type { Inline } from "./doc.js"
+@input inlines: readonly Inline[]
+
+<span *for="let part of inlines"><span *if="part.kind === 'text'">{{ part.text }}</span><code *if="part.kind === 'code'">{{ part.text }}</code><strong *if="part.kind === 'strong'">{{ part.text }}</strong><a *if="part.kind === 'link' && part.href!.startsWith('/')" [link]="part.href!">{{ part.text }}</a><a *if="part.kind === 'link' && !part.href!.startsWith('/')" [href]="part.href!" rel="noopener">{{ part.text }}</a></span>

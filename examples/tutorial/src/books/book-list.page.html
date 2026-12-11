@@ -1,0 +1,15 @@
+<h1>Books</h1>
+
+<form class="add-book" (submit)="$event.preventDefault(); add()">
+  <input placeholder="Title" [(value)]="title">
+  <input placeholder="Author" [(value)]="author">
+  <button type="submit" [disabled]="!canAdd">Add</button>
+</form>
+
+<div class="filters">
+  <button type="button" *for="let option of filters"
+          [class.active]="filter === option" (click)="filter = option">{{ option }}</button>
+</div>
+
+<book-card *for="let book of books.withStatus(filter)" [book]="book"></book-card>
+<p class="empty" *if="books.withStatus(filter).length === 0">No books here yet.</p>

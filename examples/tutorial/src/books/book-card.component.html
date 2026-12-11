@@ -1,0 +1,6 @@
+<article class="book-card">
+  <a class="title" [link]="'/books/' + book.id">{{ book.title }}</a>
+  <span class="author">{{ book.author }}</span>
+  <partial-status-badge [status]="book.status"></partial-status-badge>
+  <span class="stars">{{ book.rating | stars }}</span>
+</article>

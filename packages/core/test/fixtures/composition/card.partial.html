@@ -1,0 +1,5 @@
+@PartialView
+@input title: string
+@input count: number = 1
+
+<div class="card" [class.many]="count > 1">{{ title }} x{{ count }}</div>

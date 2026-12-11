@@ -1,0 +1,10 @@
+@PartialView
+@import type { Doc } from "./doc.js"
+@input docs: readonly Doc[]
+
+<ol class="doc-list">
+  <li *for="let doc of docs">
+    <a [link]="'/' + doc.section + '/' + doc.slug">{{ doc.title }}</a>
+    <span>{{ doc.summary }}</span>
+  </li>
+</ol>

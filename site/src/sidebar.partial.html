@@ -1,0 +1,27 @@
+@PartialView
+@import type { Doc } from "./docs/doc.js"
+@input tutorial: readonly Doc[]
+@input guide: readonly Doc[]
+@input reference: readonly Doc[]
+@input current: string
+
+<aside class="sidebar">
+  <a class="group" link="/tutorial" [class.active]="current === '/tutorial'">Tutorial</a>
+  <ol>
+    <li *for="let doc of tutorial">
+      <a [link]="'/tutorial/' + doc.slug" [class.active]="current === '/tutorial/' + doc.slug">{{ doc.title }}</a>
+    </li>
+  </ol>
+  <a class="group" link="/guide" [class.active]="current === '/guide'">Guide</a>
+  <ul>
+    <li *for="let doc of guide">
+      <a [link]="'/guide/' + doc.slug" [class.active]="current === '/guide/' + doc.slug">{{ doc.title }}</a>
+    </li>
+  </ul>
+  <a class="group" link="/reference" [class.active]="current === '/reference'">Reference</a>
+  <ul>
+    <li *for="let doc of reference">
+      <a [link]="'/reference/' + doc.slug" [class.active]="current === '/reference/' + doc.slug">{{ doc.title }}</a>
+    </li>
+  </ul>
+</aside>

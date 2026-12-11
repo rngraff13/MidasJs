@@ -1,0 +1,5 @@
+<div class="counter">
+  <span class="value" [class.high]="count >= 10">{{ count }}</span>
+  <button (click)="increment()">+{{ step }}</button>
+  <button class="secondary" (click)="reset()" [disabled]="count === start">Reset</button>
+</div>

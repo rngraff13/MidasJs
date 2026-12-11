@@ -1,0 +1,66 @@
+{
+  "name": "@midasjs/compiler",
+  "version": "0.1.0-beta.0",
+  "description": "Midas.js compiler: source analysis, AOT templates, semantic model, and Vite plugin.",
+  "license": "MIT",
+  "keywords": [
+    "midas",
+    "midasjs",
+    "frontend",
+    "framework",
+    "typescript",
+    "object-oriented",
+    "dependency-injection",
+    "compiler",
+    "vite-plugin",
+    "static-site",
+    "aot"
+  ],
+  "homepage": "https://github.com/rngraff13/MidasJS#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rngraff13/MidasJS.git",
+    "directory": "packages/compiler"
+  },
+  "bugs": {
+    "url": "https://github.com/rngraff13/MidasJS/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "dependencies": {
+    "@midasjs/core": "0.1.0-beta.0",
+    "typescript": "~6.0.3"
+  },
+  "peerDependencies": {
+    "jsdom": ">=30",
+    "vite": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "jsdom": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

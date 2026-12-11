@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.midas/
+.tmp/
+
+# Personal: kept locally, not part of the public repository
+.claude/
+/CLAUDE.md
+docs/decisions.md
+docs/design/
+
+# Benchmark output (transcripts include local paths)
+benchmarks/agent-apps/results/

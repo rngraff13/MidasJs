@@ -1,0 +1,14 @@
+<header class="header">
+  <a class="brand" link="/">Midas.js <span class="beta">beta</span></a>
+  <nav>
+    <a link="/tutorial">Tutorial</a>
+    <a link="/guide">Guide</a>
+    <a link="/reference">Reference</a>
+  </nav>
+</header>
+<div class="layout">
+  <partial-sidebar [tutorial]="docs.inSection('tutorial')" [guide]="docs.inSection('guide')" [reference]="docs.inSection('reference')" [current]="navigation.url"></partial-sidebar>
+  <main class="content">
+    <router-outlet></router-outlet>
+  </main>
+</div>

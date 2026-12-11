@@ -1,0 +1,22 @@
+<p><a link="/books">&larr; All books</a></p>
+
+<div *if="book">
+  <h1>{{ book!.title }}</h1>
+  <p class="author">by {{ book!.author }} &middot; added {{ book!.addedOn | date("long") }}</p>
+
+  <h2>Status</h2>
+  <div class="filters">
+    <button type="button" *for="let status of statuses" [class.active]="book!.status === status"
+            (click)="books.setStatus(book!, status)">{{ status }}</button>
+  </div>
+
+  <h2>Rating</h2>
+  <div class="rating">
+    <button type="button" *for="let value of [1, 2, 3, 4, 5]" (click)="books.rate(book!, value)">{{ value }}</button>
+    <span class="stars">{{ book!.rating | stars }}</span>
+  </div>
+
+  <behavior [use]="remove"></behavior>
+</div>
+
+<h1 *if="!book">No book with id {{ id }}</h1>

@@ -1,0 +1,17 @@
+<section class="card">
+  <h1>Pricing</h1>
+  <div class="plans">
+    <div class="plan" *for="let plan of plans">
+      <h2>{{ plan.name }}</h2>
+      <p class="price">{{ plan.free ? "Free" : (plan.monthly | currency("USD")) + " / month" }}</p>
+      <ul>
+        <li *for="let feature of plan.features">{{ feature }}</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Get updates</h2>
+  <signup-form island plan="pro"></signup-form>
+</section>

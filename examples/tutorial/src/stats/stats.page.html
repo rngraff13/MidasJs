@@ -1,0 +1,8 @@
+<h1>Statistics</h1>
+<dl class="stats">
+  <dt>Want to read</dt><dd>{{ count("want") }}</dd>
+  <dt>Reading</dt><dd>{{ count("reading") }}</dd>
+  <dt>Read</dt><dd>{{ count("done") }}</dd>
+  <dt>Average rating</dt><dd>{{ books.averageRating() === null ? "none yet" : (books.averageRating() | number({ maximumFractionDigits: 1 })) }}</dd>
+</dl>
+<p class="hint">This page lives in a lazily loaded module, behind a guard.</p>

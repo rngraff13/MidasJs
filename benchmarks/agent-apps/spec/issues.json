@@ -1,0 +1,8 @@
+[
+  { "id": "1", "title": "Login page rejects valid passwords", "description": "Users with a + in their email cannot sign in.", "priority": "high", "status": "open", "createdAt": "2026-10-28" },
+  { "id": "2", "title": "Add dark mode", "description": "Follow the system color scheme.", "priority": "low", "status": "open", "createdAt": "2026-11-02" },
+  { "id": "3", "title": "Export issues as CSV", "description": "One row per issue, all fields.", "priority": "medium", "status": "in-progress", "createdAt": "2026-11-02" },
+  { "id": "4", "title": "Slow dashboard on large accounts", "description": "Counting takes several seconds with 10k issues.", "priority": "high", "status": "in-progress", "createdAt": "2026-11-10" },
+  { "id": "5", "title": "Typo on the pricing page", "description": "\"Anual\" should be \"Annual\".", "priority": "low", "status": "closed", "createdAt": "2026-10-15" },
+  { "id": "6", "title": "Password reset email never arrives", "description": "Reported by three customers this week.", "priority": "high", "status": "open", "createdAt": "2026-11-18" }
+]

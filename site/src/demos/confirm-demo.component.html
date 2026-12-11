@@ -1,0 +1,4 @@
+<div class="confirm-demo">
+  <behavior [use]="confirm"></behavior>
+  <span class="hint" *if="removed > 0">Confirmed {{ removed }} {{ removed === 1 ? "time" : "times" }}: the owning component decided what that means.</span>
+</div>

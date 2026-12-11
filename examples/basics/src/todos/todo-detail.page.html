@@ -1,0 +1,9 @@
+<section class="card">
+  <h1>Todo #{{ id }}</h1>
+  <div *if="todo">
+    <p class="detail-title" [class.done]="todo!.done">{{ todo!.title }}</p>
+    <button type="button" (click)="toggle(todo!)">{{ todo!.done ? "Mark not done" : "Mark done" }}</button>
+  </div>
+  <p *if="!todo">No todo with id {{ id }}.</p>
+  <p class="hint"><a link="/todos">&larr; All todos</a></p>
+</section>

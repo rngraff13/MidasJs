@@ -1,0 +1,12 @@
+@PartialView
+@input active: string = ""
+
+<header class="site-header">
+  <a class="brand" link="/">Midas Basics</a>
+  <nav class="nav">
+    <a link="/pricing" [class.active]="active === '/pricing'">Pricing</a>
+    <a link="/blog" [class.active]="active.startsWith('/blog')">Blog</a>
+    <a link="/launch">Launch</a>
+    <a class="cta" link="/todos">Open the app</a>
+  </nav>
+</header>

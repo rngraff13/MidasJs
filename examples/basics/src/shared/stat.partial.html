@@ -1,0 +1,9 @@
+@PartialView
+@input label: string
+@input value: number
+@input highlight: boolean = false
+
+<div class="stat" [class.highlight]="highlight">
+  <span class="stat-value">{{ value }}</span>
+  <span class="stat-label">{{ label }}</span>
+</div>

@@ -1,0 +1,8 @@
+<section class="card">
+  <h1>Locked</h1>
+  <p>The admin area is guarded.</p>
+  <p>
+    <button type="button" class="secondary" (click)="session.toggle()">{{ session.unlocked ? "Lock admin" : "Unlock admin" }}</button>
+    <a link="/admin" *if="session.unlocked">Go to admin</a>
+  </p>
+</section>

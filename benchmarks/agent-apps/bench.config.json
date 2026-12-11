@@ -1,0 +1,29 @@
+{
+  "$comment": "See README.md. workRoot null means <os temp>/midas-agent-bench; it must be outside this repository.",
+  "workRoot": null,
+  "frameworks": ["midas", "react", "angular"],
+  "trials": 3,
+  "versions": {
+    "createVite": "9",
+    "react": "19",
+    "reactRouter": "7",
+    "vitest": "5",
+    "jsdom": "30",
+    "angularCli": "21"
+  },
+  "angularAiConfig": "claude",
+  "agent": {
+    "command": "claude",
+    "args": [
+      "-p",
+      "--output-format", "stream-json",
+      "--verbose",
+      "--permission-mode", "acceptEdits",
+      "--allowedTools", "Read,Edit,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git:*),Bash(ls:*),Bash(cat:*)",
+      "--max-turns", "300"
+    ],
+    "model": null,
+    "timeoutMinutes": 90
+  },
+  "chrome": null
+}

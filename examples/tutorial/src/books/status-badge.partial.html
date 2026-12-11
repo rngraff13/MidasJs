@@ -1,0 +1,6 @@
+@PartialView
+@input status: string
+
+<span class="badge" [class.reading]="status === 'reading'" [class.done]="status === 'done'">
+  {{ status === "want" ? "Want to read" : status === "reading" ? "Reading" : "Read" }}
+</span>

@@ -1,0 +1,8 @@
+<span class="confirm-remove">
+  <button type="button" class="danger" *if="!pending" (click)="ask()">{{ label }}</button>
+  <span *if="pending">
+    Remove this book?
+    <button type="button" class="danger" (click)="confirm()">Yes, remove</button>
+    <button type="button" (click)="cancel()">Keep it</button>
+  </span>
+</span>

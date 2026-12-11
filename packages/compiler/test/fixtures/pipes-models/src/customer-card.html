@@ -1,0 +1,4 @@
+<h2>{{ customer.name | initials(3) }}</h2>
+<p>{{ customer.address.city | upper }} {{ seen | ago }}</p>
+<partial-badge [customer]="customer"></partial-badge>
+<i *for="let size of [1, 2, 3]">{{ size }}</i>

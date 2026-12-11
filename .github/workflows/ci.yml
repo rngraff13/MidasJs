@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run docs:reference -- --check
+      - run: npm run tutorial:check
+      - run: npm run build -w examples/basics
+      - run: npx mds verify --root examples/basics
+      - run: npm run build -w examples/tutorial
+      - run: npx mds verify --root examples/tutorial
+      - run: npm run build -w site
+      - run: npx mds verify --root site
+      # Installs the packed packages into a fresh project outside the workspace.
+      - run: node scripts/smoke-test.mjs

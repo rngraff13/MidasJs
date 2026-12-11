@@ -1,0 +1,42 @@
+<article class="doc" *if="doc">
+  <p class="eyebrow">{{ eyebrow }}</p>
+  <h1>{{ doc!.title }}</h1>
+  <p class="summary">{{ doc!.summary }}</p>
+
+  <div class="block" *for="let block of doc!.blocks">
+    <h2 *if="block.kind === 'heading' && block.level === 2">{{ block.text }}</h2>
+    <h3 *if="block.kind === 'heading' && block.level === 3">{{ block.text }}</h3>
+    <p *if="block.kind === 'paragraph'"><partial-inlines [inlines]="block.inlines"></partial-inlines></p>
+    <ul *if="block.kind === 'list'">
+      <li *for="let item of block.items"><partial-inlines [inlines]="item"></partial-inlines></li>
+    </ul>
+    <div class="table" *if="block.kind === 'table'">
+      <table>
+        <thead>
+          <tr><th *for="let cell of block.header"><partial-inlines [inlines]="cell"></partial-inlines></th></tr>
+        </thead>
+        <tbody>
+          <tr *for="let row of block.rows">
+            <td *for="let cell of row"><partial-inlines [inlines]="cell"></partial-inlines></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <figure *if="block.kind === 'code'" class="code" [class.aui]="block.language === 'mds'" [class.file]="block.language === 'file'">
+      <figcaption *if="caption(block)">{{ caption(block) }}</figcaption>
+      <pre><code><span *for="let line of block.lines" class="line" [class.added]="line.added">{{ line.text }}</span></code></pre>
+    </figure>
+    <div class="demo" *if="block.kind === 'demo' && block.name === 'counter'">
+      <live-counter island [start]="1"></live-counter>
+    </div>
+    <div class="demo" *if="block.kind === 'demo' && block.name === 'confirm'">
+      <confirm-demo island></confirm-demo>
+    </div>
+  </div>
+
+  <nav class="pager">
+    <a class="previous" *if="docs.previous(doc!)" [link]="href(docs.previous(doc!)!)">&larr; {{ docs.previous(doc!)!.title }}</a>
+    <a class="next" *if="docs.next(doc!)" [link]="href(docs.next(doc!)!)">{{ docs.next(doc!)!.title }} &rarr;</a>
+  </nav>
+</article>
+<h1 *if="!doc">No page named {{ slug }}</h1>

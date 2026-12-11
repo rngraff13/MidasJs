@@ -1,0 +1,9 @@
+@PartialView
+@import { User } from "../models/user.js"
+@input user: User
+@input compact: boolean = false
+
+<div class="user-card" [class.compact]="compact">
+  <strong>{{ user.name }}</strong>
+  <partial-tag *if="user.admin" label="admin"></partial-tag>
+</div>

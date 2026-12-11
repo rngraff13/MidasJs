@@ -1,0 +1,20 @@
+<section class="card">
+  <h1>Todos</h1>
+  <form class="add" (submit)="$event.preventDefault(); add()">
+    <input placeholder="What needs doing?" [(value)]="draft">
+    <button type="submit" [disabled]="!draft.trim()">Add</button>
+    <button type="button" class="secondary" (click)="addSlowly()" [disabled]="saving">
+      {{ saving ? "Saving…" : "Add in 0.5s" }}
+    </button>
+  </form>
+
+  <div class="todos">
+    <todo-item *for="let todo of items" [todo]="todo" (toggled)="toggle($event)" (removed)="remove($event)"></todo-item>
+  </div>
+
+  <div class="stats">
+    <partial-stat label="remaining" [value]="remaining" [highlight]="remaining > 0"></partial-stat>
+    <partial-stat label="done" [value]="done"></partial-stat>
+    <behavior [use]="clearDone"></behavior>
+  </div>
+</section>

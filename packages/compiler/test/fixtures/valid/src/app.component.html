@@ -1,0 +1,4 @@
+<h1>{{ title }}</h1>
+<input [(value)]="filter">
+<app-badge [label]="title"></app-badge>
+<todo-list [filter]="filter" (completed)="title = 'Done: ' + $event.title"></todo-list>

@@ -1,0 +1,56 @@
+{
+  "name": "@midasjs/core",
+  "version": "0.1.0-beta.0",
+  "description": "Midas.js runtime: decorators, dependency injection, views, and change detection.",
+  "license": "MIT",
+  "keywords": [
+    "midas",
+    "midasjs",
+    "frontend",
+    "framework",
+    "typescript",
+    "object-oriented",
+    "dependency-injection",
+    "components",
+    "router"
+  ],
+  "homepage": "https://github.com/rngraff13/MidasJS#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rngraff13/MidasJS.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/rngraff13/MidasJS/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
+    },
+    "./routing": {
+      "types": "./dist/routing.d.ts",
+      "default": "./dist/routing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": [
+    "./dist/metadata.js",
+    "./dist/index.js"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  }
+}

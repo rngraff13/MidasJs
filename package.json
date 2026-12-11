@@ -1,0 +1,33 @@
+{
+  "name": "midas-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/compiler",
+    "packages/cli",
+    "packages/create-midas",
+    "examples/*",
+    "site"
+  ],
+  "scripts": {
+    "build": "tsc -b packages/core packages/compiler packages/cli packages/create-midas",
+    "typecheck": "tsc -b packages/core packages/compiler packages/cli packages/create-midas && tsc -p tsconfig.test.json && tsc -p examples/basics && tsc -p examples/tutorial && tsc -p site",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "tsc -b --clean packages/core packages/compiler packages/cli packages/create-midas",
+    "smoke": "npm run build && node scripts/smoke-test.mjs",
+    "docs:reference": "node scripts/generate-reference.mjs",
+    "tutorial:check": "node scripts/tutorial-replay.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "jsdom": "^30.1.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.1",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  }
+}
