@@ -27,7 +27,7 @@ npm run dev
 
 For a static, SEO-friendly site, use `npm create midas@beta my-site -- --template site`.
 
-Then follow the **tutorial**: the [documentation site](https://rngraff13.github.io/MidasJS/) (source in [`site/`](site)) builds a reading-list app step by step, with a guide for each part of Midas and a full API and CLI reference. The finished app is [`examples/tutorial`](examples/tutorial). [Getting started](docs/getting-started.md) is the short version.
+Then follow the **tutorial**: the [documentation site](https://rngraff13.github.io/MidasJs/) (source in [`site/`](site)) builds a reading-list app step by step, with a guide for each part of Midas and a full API and CLI reference. The finished app is [`examples/tutorial`](examples/tutorial). [Getting started](docs/getting-started.md) is the short version.
 
 ## A taste
 

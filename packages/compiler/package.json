@@ -16,14 +16,14 @@
     "static-site",
     "aot"
   ],
-  "homepage": "https://github.com/rngraff13/MidasJS#readme",
+  "homepage": "https://github.com/rngraff13/MidasJs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rngraff13/MidasJS.git",
+    "url": "git+https://github.com/rngraff13/MidasJs.git",
     "directory": "packages/compiler"
   },
   "bugs": {
-    "url": "https://github.com/rngraff13/MidasJS/issues"
+    "url": "https://github.com/rngraff13/MidasJs/issues"
   },
   "type": "module",
   "exports": {

@@ -9,7 +9,7 @@ These are placeholders to fill in once:
 - [ ] **Order.** Push the GitHub repository before publishing to npm, so the npm pages' repository, homepage, and issues links work.
 - [ ] **npm scope.** Create the `midasjs` organization on npmjs.com (free for public packages) to reserve the `@midasjs` scope. (`@midas` belongs to another user, which is why the packages use `@midasjs`.)
 - [ ] **`create-midas`.** Confirm the unscoped name is available: `npm view create-midas`.
-- [x] **Repository URL.** `packages/*/package.json` point to `github.com/rngraff13/MidasJS`.
+- [x] **Repository URL.** `packages/*/package.json` point to `github.com/rngraff13/MidasJs`.
 - [ ] **Author.** Add an `author` field to each `packages/*/package.json` if you want one.
 - [ ] **Documentation site.** In the repository settings, enable GitHub Pages with "GitHub Actions" as the source. `.github/workflows/pages.yml` builds `site/` under `/<repository>/` and publishes it.
 - [ ] **Copyright holder.** `LICENSE` and `packages/*/LICENSE` say "Midas.js contributors"; change it if you prefer a person or organization.

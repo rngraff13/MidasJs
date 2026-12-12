@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "build": "tsc -b packages/core packages/compiler packages/cli packages/create-midas",
+    "postbuild": "npm rebuild @midasjs/cli",
     "typecheck": "tsc -b packages/core packages/compiler packages/cli packages/create-midas && tsc -p tsconfig.test.json && tsc -p examples/basics && tsc -p examples/tutorial && tsc -p site",
     "test": "vitest run",
     "test:watch": "vitest",
