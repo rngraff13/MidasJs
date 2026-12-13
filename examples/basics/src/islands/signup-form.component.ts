@@ -1,16 +1,14 @@
-import { Component, Input } from "@midasjs/core";
+import { Component, Field, Form, Input, Validators } from "@midasjs/core";
 
-@Component({ selector: "signup-form", view: "./signup-form.component.html" })
+@Component({ selector: "signup-form", view: "./signup-form.component.html", styles: "./signup-form.component.css" })
 export class SignupFormComponent {
   @Input() plan = "starter";
-  email = "";
+  readonly form = new Form({
+    email: new Field("", [Validators.required("Enter your email address."), Validators.email()]),
+  });
   submitted = false;
 
-  get valid(): boolean {
-    return /^[^@\s]+@[^@\s]+$/.test(this.email);
-  }
-
   submit(): void {
-    this.submitted = this.valid;
+    this.submitted = this.form.validate();
   }
 }

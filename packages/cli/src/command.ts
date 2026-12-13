@@ -1,3 +1,4 @@
+import type { CommandErrorCode } from "@midasjs/core/internal";
 import type { Diagnostic } from "@midasjs/compiler";
 
 export interface ArgumentSpec {
@@ -50,7 +51,7 @@ export interface CommandSpec {
 /** An expected failure with a stable code, rendered as `{ ok: false, error }`. */
 export class CommandError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: CommandErrorCode,
     message: string,
     readonly details: Readonly<Record<string, unknown>> = {},
     readonly next: readonly string[] = [],

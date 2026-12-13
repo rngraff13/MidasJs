@@ -16,6 +16,7 @@ Views are HTML files. The compiler parses them ahead of time, checks every expre
 | `[class.name]="expr"` | Toggles a CSS class | Toggles a CSS class on the host |
 | `(name)="statements"` | DOM event; `$event` is the event | Output `name`; `$event` is the emitted value |
 | `[(name)]="field"` | Two-way: `value` and `checked` on `<input>`, `value` on `<textarea>` and `<select>` | Two-way: input `name` plus output `nameChange` |
+| `[field]="expr"` | Binds a [form `Field`](/guide/forms) to `<input>`, `<textarea>`, or `<select>`: value, touched, `disabled`, `aria-invalid` | Input `field` |
 | `link="/path"`, `[link]="expr"` | Router link; sets `href` on `<a>` | |
 
 `[innerHTML]`, `[outerHTML]`, `[srcdoc]`, and `on*` properties are not allowed (`UNSAFE_BINDING`): Midas never inserts HTML from strings.

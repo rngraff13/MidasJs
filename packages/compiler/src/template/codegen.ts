@@ -118,6 +118,9 @@ class Generator {
         lines.push(`v.listen(${el}, ${JSON.stringify(event)}, ($event) => { ${target} = $event.target.${binding.name}; });`);
       }
     }
+    if (node.field) {
+      lines.push(`v.bindField(${el}, () => (${value(node.field.expression.source)}));`);
+    }
     for (const binding of node.events) {
       const eventScope: ExpressionScope = { ...scope, locals: new Map([...scope.locals, ["$event", "$event"]]) };
       const statements = rewriteExpressions(binding.expression.source, "event", eventScope);

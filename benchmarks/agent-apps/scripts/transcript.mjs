@@ -1,6 +1,10 @@
-// Reads a Claude Code transcript (`claude -p --output-format stream-json --verbose`)
-// and measures how the agent worked.
-import { readFileSync } from "node:fs";
+// Reads an agent's transcript and measures how the agent worked.
+//
+// Each parser takes the transcript's text and returns the metrics below. Only
+// Claude Code's format (`claude -p --output-format stream-json --verbose`) has a
+// parser so far; to add another agent, add a parser to PARSERS and name it in
+// bench.config.json under agent.transcript.
+import { readText } from "./lib.mjs";
 
 const EDITS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const LOOKS = new Set(["Read", "Glob", "Grep", "LS"]);
@@ -19,7 +23,7 @@ function bashKind(command) {
   return "other";
 }
 
-export function transcriptMetrics(file) {
+function claudeCode(text) {
   const metrics = {
     toolCalls: 0,
     byTool: {},
@@ -38,7 +42,7 @@ export function transcriptMetrics(file) {
   };
   const filesRead = new Set();
   let edited = false;
-  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     if (!line.startsWith("{")) continue;
     let event;
     try {
@@ -86,4 +90,12 @@ export function transcriptMetrics(file) {
   }
   metrics.distinctFilesRead = filesRead.size;
   return metrics;
+}
+
+export const PARSERS = { "claude-code": claudeCode };
+
+/** Metrics from a transcript file (plain or .gz), or null if there is no parser for the agent. */
+export function transcriptMetrics(file, parser = "claude-code") {
+  const parse = PARSERS[parser];
+  return parse ? parse(readText(file)) : null;
 }

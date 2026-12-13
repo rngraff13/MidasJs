@@ -1,0 +1,49 @@
+{
+  "name": "@midasjs/language-server",
+  "version": "1.0.0-rc.1",
+  "description": "Language server for Midas.js templates: diagnostics, completions, hovers, and go to definition, from the same analysis as mds verify.",
+  "license": "MIT",
+  "keywords": [
+    "midas",
+    "midasjs",
+    "language-server",
+    "lsp",
+    "templates",
+    "typescript"
+  ],
+  "homepage": "https://github.com/rngraff13/MidasJs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rngraff13/MidasJs.git",
+    "directory": "packages/language-server"
+  },
+  "bugs": {
+    "url": "https://github.com/rngraff13/MidasJs/issues"
+  },
+  "type": "module",
+  "bin": {
+    "midas-language-server": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "dependencies": {
+    "@midasjs/compiler": "1.0.0-rc.1",
+    "vscode-languageserver": "^11.0.2",
+    "vscode-languageserver-textdocument": "^1.0.16"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  }
+}

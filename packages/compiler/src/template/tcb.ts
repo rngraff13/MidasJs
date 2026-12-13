@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import type { Position } from "./ast.js";
 import type { BoundElement, BoundNode, TemplateDiagnostic } from "./binder.js";
 import { rewriteExpression, rewriteExpressions, type ExpressionScope } from "./expression.js";
@@ -30,6 +31,32 @@ export interface TcbOptions extends TcbResolver {
   readonly component: string;
   /** Number of type parameters the class declares; each is checked as `any`. */
   readonly typeParameterCount?: number;
+  readonly probe?: TcbProbe;
+}
+
+/**
+ * Editor support: extra code checked in the scope of one template expression,
+ * so the TypeScript language service can answer questions (completions, hover,
+ * definitions) about the text at the cursor.
+ */
+export interface TcbProbe {
+  /** Template position of the expression whose scope the probe uses (its start). */
+  readonly position: Position;
+  /** Template-expression code to place in that scope, e.g. `book.ti`. */
+  readonly code: string;
+}
+
+export interface TcbProbeResult {
+  /** 0-based line within the block's `code`. */
+  readonly line: number;
+  /** 0-based column where the rewritten probe code starts. */
+  readonly column: number;
+  /** The probe code rewritten for the type-check block, e.g. `this.book.ti`. */
+  readonly code: string;
+  /** Template names in scope at the probe besides class members (loop variables, `$index`, `$event`). */
+  readonly locals: readonly string[];
+  /** Receiver that class members resolve through (`this`, or `$p` in a partial). */
+  readonly receiver: string;
 }
 
 export interface TcbMapping {
@@ -43,6 +70,8 @@ export interface TypeCheckBlock {
   readonly mappings: readonly TcbMapping[];
   /** Binding problems found while resolving children (undeclared inputs/outputs). */
   readonly diagnostics: readonly TemplateDiagnostic[];
+  /** Where the requested probe was placed; `null` when no expression starts at its position. */
+  readonly probe?: TcbProbeResult | null;
 }
 
 /** Declarations shared by every type-check block in a file. */
@@ -52,6 +81,7 @@ export const TCB_PRELUDE = [
   "declare function __midasValue<T>(): T;",
   "declare function __midasIterable<T>(items: Iterable<T> | null | undefined): Iterable<T>;",
   "type __MidasEvent<K extends string> = K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : Event;",
+  "declare function __midasField<T>(field: { value: T; markTouched(): void }): { value: T };",
   "type __MidasEmitted<E> = E extends { subscribe(listener: (value: infer V) => void): unknown } ? V : never;",
 ].join("\n");
 
@@ -63,7 +93,7 @@ export const TCB_PRELUDE = [
  * protected members, but not private ones.
  */
 export function generateTypeCheckBlock(nodes: readonly BoundNode[], options: TcbOptions): TypeCheckBlock {
-  const writer = new TcbWriter(options);
+  const writer = new TcbWriter(options, options.probe);
   const typeArguments = options.typeParameterCount ? `<${Array(options.typeParameterCount).fill("any").join(", ")}>` : "";
   writer.raw(`abstract class __MidasTcb_${options.component} extends ${options.component}${typeArguments} {`);
   writer.raw("  __midasTcb(): void {");
@@ -77,8 +107,8 @@ export function generateTypeCheckBlock(nodes: readonly BoundNode[], options: Tcb
  * Generates the type-check block for a Partial View body: a function whose
  * parameter `$p` is the partial's inputs object.
  */
-export function generatePartialTypeCheckBlock(nodes: readonly BoundNode[], inputsType: string, resolver: TcbResolver): TypeCheckBlock {
-  const writer = new TcbWriter(resolver);
+export function generatePartialTypeCheckBlock(nodes: readonly BoundNode[], inputsType: string, resolver: TcbResolver, probe?: TcbProbe): TypeCheckBlock {
+  const writer = new TcbWriter(resolver, probe);
   writer.raw(`export function __midasPartialBody($p: ${inputsType}): void {`);
   writer.nodes(nodes, writer.scope("$p"), "  ");
   writer.raw("}");
@@ -94,8 +124,17 @@ class TcbWriter {
   private readonly mappings: TcbMapping[] = [];
   private readonly diagnostics: TemplateDiagnostic[] = [];
   private nextVariable = 0;
+  /** While inside `<select [field]>`: the field variable its `<option>` values are checked against. */
+  private choiceField: { readonly variable: string; readonly multiple: boolean } | null = null;
 
-  constructor(private readonly options: TcbResolver) {}
+  /** Scope of the most recently rewritten expression: the scope of the line about to be written. */
+  private lastScope: ExpressionScope | null = null;
+  private probeResult: TcbProbeResult | null = null;
+
+  constructor(
+    private readonly options: TcbResolver,
+    private readonly probe?: TcbProbe,
+  ) {}
 
   /** The root scope: pipes become `transform()` calls on the resolved Pipe type. */
   scope(receiver: string): ExpressionScope {
@@ -114,7 +153,7 @@ class TcbWriter {
   }
 
   result(): TypeCheckBlock {
-    return { code: this.lines.join("\n"), mappings: this.mappings, diagnostics: this.diagnostics };
+    return { code: this.lines.join("\n"), mappings: this.mappings, diagnostics: this.diagnostics, ...(this.probe ? { probe: this.probeResult } : {}) };
   }
 
   nodes(nodes: readonly BoundNode[], scope: ExpressionScope, indent: string): void {
@@ -217,6 +256,9 @@ class TcbWriter {
         const target = this.target(binding.expression.source, scope);
         this.line(indent, `${target} = __midasValue<${type}>();`, binding.expression.position);
       }
+      if (node.tag.toLowerCase() === "option" && this.choiceField) {
+        this.choiceCheck(node, this.choiceField.variable, this.choiceField.multiple, scope, indent);
+      }
     } else {
       // Unknown component element: the analyzer reports UNKNOWN_ELEMENT. Still check expressions.
       for (const binding of [...node.properties, ...node.twoWay]) {
@@ -232,11 +274,53 @@ class TcbWriter {
         ? `__MidasEmitted<typeof ${variable}.${binding.name}>`
         : `__MidasEvent<${JSON.stringify(binding.name)}>`;
       const eventScope: ExpressionScope = { ...scope, locals: new Map([...scope.locals, ["$event", "$event"]]) };
+      if (this.probes(binding.expression.position)) {
+        // Inside the handler, so `$event` is in scope.
+        const code = this.value(this.probe!.code, eventScope);
+        const before = `${indent}(($event: ${eventType}) => { void (`;
+        this.place(before.length, code, eventScope);
+        this.lines.push(`${before}${code}); });`);
+      }
       const statements = rewriteExpressions(binding.expression.source, "event", eventScope).map(oneLine);
       this.line(indent, `(($event: ${eventType}) => { ${statements.join("; ")}; });`, binding.expression.position);
     }
 
+    const outer = this.choiceField;
+    if (node.field && !node.isComponent) {
+      this.fieldCheck(node, scope, indent);
+    }
     this.nodes(node.children, scope, indent);
+    this.choiceField = outer;
+  }
+
+  /**
+   * `[field]`: the expression must be a Field, and the value the control
+   * produces must be assignable to the field's value (checked by assigning it).
+   * For `<select>`, sets `choiceField` for its options; the caller restores it.
+   */
+  private fieldCheck(node: BoundElement, scope: ExpressionScope, indent: string): void {
+    const binding = node.field!;
+    const variable = `__f${this.nextVariable++}`;
+    this.line(indent, `const ${variable} = __midasField(${this.value(binding.expression.source, scope)});`, binding.expression.position);
+    const tag = node.tag.toLowerCase();
+    const type = (node.statics.find((attribute) => attribute.name.toLowerCase() === "type")?.value ?? "text").toLowerCase();
+    if (tag === "select") {
+      this.choiceField = { variable, multiple: node.statics.some((attribute) => attribute.name.toLowerCase() === "multiple") };
+    } else if (tag === "input" && type === "radio") {
+      this.choiceCheck(node, variable, false, scope, indent);
+    } else {
+      const produced = tag === "input" && type === "checkbox" ? "boolean" : tag === "input" && (type === "number" || type === "range") ? "number | null" : "string";
+      this.line(indent, `${variable}.value = __midasValue<${produced}>();`, binding.expression.position);
+    }
+  }
+
+  /** An `<option>` or radio's value (static, `[value]`, or option text) must fit the field. */
+  private choiceCheck(node: BoundElement, field: string, multiple: boolean, scope: ExpressionScope, indent: string): void {
+    const bound = node.properties.find((binding) => binding.name === "value");
+    const attribute = node.statics.find((item) => item.name.toLowerCase() === "value");
+    const value = bound ? `(${this.value(bound.expression.source, scope)})` : attribute ? JSON.stringify(attribute.value) : "__midasValue<string>()";
+    const position = bound?.expression.position ?? attribute?.position ?? node.position;
+    this.line(indent, `${field}.value = ${multiple ? `[${value}]` : value};`, position);
   }
 
   private partialElement(node: BoundElement, scope: ExpressionScope, indent: string): void {
@@ -275,19 +359,38 @@ class TcbWriter {
   }
 
   private value(source: string, scope: ExpressionScope): string {
+    this.lastScope = scope;
     return oneLine(rewriteExpression(source, "binding", scope));
   }
 
   private target(source: string, scope: ExpressionScope): string {
+    this.lastScope = scope;
     return oneLine(rewriteExpression(source, "target", scope));
   }
 
+  /** Whether the probe belongs to the expression at `position` and has not been placed yet. */
+  private probes(position: Position): boolean {
+    return !!this.probe && !this.probeResult && this.probe.position.line === position.line && this.probe.position.column === position.column;
+  }
+
+  /** Records the probe as written at `column` of the next line. */
+  private place(column: number, code: string, scope: ExpressionScope): void {
+    this.probeResult = { line: this.lines.length, column, code, locals: [...scope.locals.keys()], receiver: scope.receiver };
+  }
+
   private line(indent: string, code: string, position: Position): void {
+    if (this.probes(position) && this.lastScope) {
+      // The probe goes just before the expression's own line, in the same scope.
+      const probe = this.value(this.probe!.code, this.lastScope);
+      const before = `${indent}void (`;
+      this.place(before.length, probe, this.lastScope);
+      this.lines.push(`${before}${probe});`);
+    }
     this.mappings.push({ line: this.lines.length, position });
     this.lines.push(`${indent}${code}`);
   }
 
-  private error(code: string, message: string, position: Position): void {
+  private error(code: DiagnosticCode, message: string, position: Position): void {
     this.diagnostics.push({ code, message, position });
   }
 }

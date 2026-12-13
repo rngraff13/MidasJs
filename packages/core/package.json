@@ -1,6 +1,6 @@
 {
   "name": "@midasjs/core",
-  "version": "0.1.0-beta.0",
+  "version": "1.0.0-rc.1",
   "description": "Midas.js runtime: decorators, dependency injection, views, and change detection.",
   "license": "MIT",
   "keywords": [
@@ -36,6 +36,10 @@
     "./routing": {
       "types": "./dist/routing.d.ts",
       "default": "./dist/routing.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "files": [
@@ -51,6 +55,6 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "beta"
+    "tag": "next"
   }
 }

@@ -5,15 +5,13 @@ import {
   CurrencyPipe,
   DatePipe,
   JsonPipe,
-  kindOf,
   LowerPipe,
   MidasError,
   NumberPipe,
   PercentPipe,
-  pipeMetadata,
-  pipeName,
   UpperPipe,
 } from "@midasjs/core";
+import { kindOf, pipeMetadata, pipeName } from "@midasjs/core/internal";
 import { ClashingModule, Counter, Greeting, PipeHost, PipesModule, ShoutPipe, StampPipe, UnknownPipeHost } from "./fixtures/pipes/pipes.js";
 
 let app: Application | undefined;

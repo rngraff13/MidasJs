@@ -43,14 +43,22 @@ export function dependenciesOf(type: object): readonly Token[] {
  * Components and `fallback` for their declaring module's injector, so
  * component-scoped services stay visible to descendants while components
  * from lazily loaded modules still see their module's services.
+ *
+ * The framework creates injectors; applications and tests reach them through
+ * `Application.injector`.
  */
 export class Injector {
   private readonly instances = new Map<Token, unknown>();
   private readonly constructing = new Set<Token>();
+  /** Test doubles that win over every provider in the injectors that can see this one. */
+  private replacements: Map<Token, unknown> | null = null;
+  /** Providers added after construction (testing only). */
+  private added: Set<Token> | null = null;
 
   constructor(
     private readonly providers: ReadonlySet<Token>,
     values: ReadonlyMap<Token, unknown>,
+    /** The enclosing injector (an ancestor Component's, or the application's), or `null` at the root. */
     readonly parent: Injector | null,
     /** Readable scope name, e.g. `application` or `component:CounterComponent`. */
     readonly scope: string,
@@ -67,8 +75,27 @@ export class Injector {
     this.instances.set(token, value);
   }
 
+  /**
+   * @internal Replaces `token` with `value` for every injector whose search
+   * reaches this one, whether or not a module registers it (testing only).
+   */
+  replace<T>(token: Token<T>, value: T): void {
+    (this.replacements ??= new Map()).set(token, value);
+  }
+
+  /** @internal Registers a service class here, as if a module listed it (testing only). */
+  addProvider(token: Token): void {
+    (this.added ??= new Set()).add(token);
+  }
+
   get<T>(token: Token<T>, requestedBy?: string): T {
-    for (const injector of this.searchOrder()) {
+    const order = this.searchOrder();
+    for (const injector of order) {
+      if (injector.replacements?.has(token)) {
+        return injector.replacements.get(token) as T;
+      }
+    }
+    for (const injector of order) {
       if (injector.provides(token)) {
         return injector.resolveOwn(token);
       }
@@ -81,7 +108,7 @@ export class Injector {
   }
 
   /**
-   * Constructs a class using this injector for its dependencies, without
+   * @internal Constructs a class using this injector for its dependencies, without
    * registering it. Behavior dependencies are only allowed when `createBehavior`
    * is supplied, which only Component construction does.
    */
@@ -103,7 +130,7 @@ export class Injector {
   }
 
   private provides(token: Token): boolean {
-    return this.instances.has(token) || this.providers.has(token);
+    return this.instances.has(token) || this.providers.has(token) || (this.added?.has(token) ?? false);
   }
 
   private resolveOwn<T>(token: Token<T>): T {

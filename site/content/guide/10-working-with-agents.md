@@ -15,16 +15,31 @@ npx mds guide
 
 `mds guide` prints a summary of the project and the commands for each kind of change. It is generated from the CLI itself, so it is always current.
 
+## Documentation in the CLI
+
+Coding agents have rarely seen Midas before, so they cannot rely on what they already know, the way they can with older frameworks. `mds` carries this guide and the reference for the installed version:
+
+```bash
+npx mds docs show essentials             # the syntax and APIs needed to start, on one page
+npx mds docs search "route parameter"    # sections that mention every word, best first
+npx mds docs show routing --section guards
+npx mds docs list
+```
+
+`AGENTS.md` and `mds guide` send agents to the [essentials](/reference/essentials) before they write code. The pages are the same Markdown as this site; links between them become `mds docs show` commands.
+
 ## The workflow
 
 | Step | Commands |
 |---|---|
+| Learn | `mds docs show essentials`, `mds docs search "<words>"` |
 | Orient | `mds guide`, `mds application inspect`, `mds route list`, `mds page list` |
-| Inspect before changing | `mds component inspect BookCard`, `mds module inspect Books`, `mds service inspect BookService` |
+| Inspect before changing | `mds component inspect BookCard`, `mds module inspect Books`, `mds service references BookService` |
 | Create and wire | `mds page create`, `mds component create`, `mds module import`, `mds route add`, `mds route guard` |
 | Implement | Edit logic, markup, and styles directly |
-| Check | `mds verify`, `mds verify --for BookCard`, `mds repair list`, `mds repair apply` |
-| Test | `mds test relevant BookService` |
+| Rename and remove | `mds component rename BookCard BookTile`, `mds service remove LegacyService`, `mds route remove /old` |
+| Check | `mds verify`, `mds verify --changed`, `mds verify --for BookCard`, `mds repair list`, `mds repair apply`, `mds rule list` |
+| Test | `mds test run --for BookService`, `mds test create BookCard`, `mds test coverage` |
 
 ## Actions are safe to try
 
@@ -37,6 +52,20 @@ Every command that changes code:
 ```bash
 npx mds page create Reviews --module Books --route reviews --dry-run
 ```
+
+## Renaming and removing
+
+Renaming by hand means finding every import, registration, selector, and file name. `mds <kind> rename` does it in one step: it renames the class and its references (through the TypeScript language service), moves the files to match the new name, fixes imports of the moved files, and updates the selector or pipe name in every view.
+
+`mds <kind> remove` deletes an entity's files (source, view, styles, and its colocated test) and its module registrations. It refuses while anything still uses it, such as a view placing the component or a route rendering the page, and lists those places, so nothing is left broken.
+
+## Checking only what changed
+
+`mds verify --changed` checks the entities in files changed since the last commit (from `git`), plus the entities that depend on them. `--since <ref>` compares with another commit or branch. Use the full `mds verify` before finishing.
+
+## Project rules
+
+Teams have rules the framework cannot know, such as "feature modules do not import each other". Write them in `midas.config.json` and `mds verify` reports every violation, with the rule's reason, so an agent learns the rule the first time it breaks it. See [architecture rules](/guide/architecture-rules).
 
 ## Repairs
 
@@ -55,7 +84,7 @@ Every command accepts `--json` and returns a stable envelope:
 { ok, command, result, diagnostics, next }
 ```
 
-Errors have stable codes and suggested next commands. `mds capabilities` lists every command and `mds describe <command>` explains one. The full list is in the [CLI reference](/reference/cli).
+Errors have stable codes and suggested next commands; `mds docs show error-codes --section <CODE>` explains each code ([error codes](/reference/error-codes)). `mds capabilities` lists every command and `mds describe <command>` explains one. The full list is in the [CLI reference](/reference/cli).
 
 ## What mds does not do
 

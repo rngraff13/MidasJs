@@ -2,13 +2,13 @@
 
 `mds`, the Midas.js command line. It understands a Midas application's modules, components, services, and routes, so you can inspect, generate, wire, verify, and repair code in terms of those concepts rather than files.
 
-> **Beta.** Midas.js is in public beta (`0.1.0-beta`). APIs are settled but may still change before 0.1.0.
+> **Release candidate.** Midas.js is at `1.0.0-rc`: the public API is what 1.0 will ship. See the [versioning policy](https://rngraff13.github.io/MidasJs/reference/versioning).
 
 ```bash
-npm install --save-dev @midasjs/cli@beta
+npm install --save-dev @midasjs/cli@next
 ```
 
-Projects created with `npm create midas@beta` already include it.
+Projects created with `npm create midas@next` already include it.
 
 ```bash
 npx mds guide                                  # workflow and project summary: start here

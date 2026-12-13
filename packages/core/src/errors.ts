@@ -1,3 +1,5 @@
+import type { RuntimeErrorCode } from "./error-codes.js";
+
 /**
  * A structured framework error.
  *
@@ -8,8 +10,10 @@ export class MidasError extends Error {
   override readonly name = "MidasError";
 
   constructor(
-    readonly code: string,
+    /** A stable code, e.g. `SERVICE_NOT_REGISTERED`; the error code reference explains each one. */
+    readonly code: RuntimeErrorCode,
     message: string,
+    /** Structured context, such as the names involved. */
     readonly details: Readonly<Record<string, unknown>> = {},
   ) {
     super(`[${code}] ${message}`);

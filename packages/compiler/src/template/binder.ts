@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import type { Position, TemplateAttribute, TemplateElement, TemplateNode, TextPart } from "./ast.js";
 import { checkExpression, type ExpressionMode } from "./expression.js";
 import { offsetPosition, parseTemplate } from "./parser.js";
@@ -54,6 +55,8 @@ export interface BoundElement {
   readonly link: NamedBinding | null;
   /** `island` on a component element: mounted in the browser on statically rendered pages. */
   readonly island: boolean;
+  /** `[field]="expr"` on `<input>`, `<textarea>`, or `<select>`: connects the control to a Field. */
+  readonly field: NamedBinding | null;
   readonly children: readonly BoundNode[];
 }
 
@@ -66,7 +69,7 @@ export interface BoundText {
 export type BoundNode = BoundElement | BoundText;
 
 export interface TemplateDiagnostic {
-  readonly code: string;
+  readonly code: DiagnosticCode;
   readonly message: string;
   readonly position: Position;
 }
@@ -82,6 +85,9 @@ export const NATIVE_TWO_WAY: Readonly<Record<string, Readonly<Record<string, str
   textarea: { value: "input" },
   select: { value: "change" },
 };
+
+/** Native elements that accept `[field]`. */
+export const FIELD_ELEMENTS = new Set(["input", "textarea", "select"]);
 
 const UNSAFE_PROPERTIES = new Set(["innerHTML", "outerHTML", "srcdoc"]);
 const FOR_PATTERN = /^\s*let\s+([A-Za-z_$][\w$]*)\s+of\s+([\s\S]+)$/;
@@ -171,6 +177,7 @@ class Binder {
     let structural: Structural | null = null;
 
     let link: NamedBinding | null = null;
+    let field: NamedBinding | null = null;
     let island = false;
     for (const attribute of element.attributes) {
       const { name } = attribute;
@@ -185,6 +192,12 @@ class Binder {
         link = name === "link"
           ? { name: "link", expression: { source: JSON.stringify(attribute.value ?? "/"), position: attribute.valuePosition ?? attribute.position }, position: attribute.position }
           : this.binding(attribute, "link", "binding");
+      } else if (role === "element" && !element.svg && name === "[field]") {
+        if (!FIELD_ELEMENTS.has(tag.toLowerCase())) {
+          this.error("FIELD_UNSUPPORTED", `[field] applies to <input>, <textarea>, and <select>, not <${tag}>.`, attribute.position);
+        } else {
+          field = this.binding(attribute, "field", "binding");
+        }
       } else if (name.startsWith("*")) {
         const next = this.structural(attribute);
         if (next && structural) {
@@ -217,6 +230,9 @@ class Binder {
       }
     }
 
+    if (field && twoWay.length) {
+      this.error("TEMPLATE_SYNTAX", `<${tag}> cannot have both [field] and [(${twoWay[0]!.name})]; [field] already keeps the value in sync.`, twoWay[0]!.position);
+    }
     if (island && (events.length || twoWay.length)) {
       this.error(
         "ISLAND_BINDING",
@@ -261,6 +277,7 @@ class Binder {
       structural,
       link,
       island,
+      field,
       children: this.bindNodes(element.children),
     };
   }
@@ -341,7 +358,7 @@ class Binder {
     }
   }
 
-  private error(code: string, message: string, position: Position): void {
+  private error(code: DiagnosticCode, message: string, position: Position): void {
     this.diagnostics.push({ code, message, position });
   }
 }

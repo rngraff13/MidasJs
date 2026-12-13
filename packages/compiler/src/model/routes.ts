@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import ts from "typescript";
 import { joinPaths, routeParams, splitPath } from "@midasjs/core/routing";
 import type { SourceLocation } from "../diagnostics.js";
@@ -15,7 +16,7 @@ export interface RouteClass {
 export interface RouteContext {
   resolve(node: ts.Node): RouteClass | undefined;
   report(
-    code: string,
+    code: DiagnosticCode,
     message: string,
     entity: EntityId,
     location?: SourceLocation,

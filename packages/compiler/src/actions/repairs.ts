@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import path from "node:path";
 import type { Diagnostic } from "../diagnostics.js";
 import type { Entity, ModuleEntity, SemanticModel } from "../model/schema.js";
@@ -8,7 +9,7 @@ import { Workspace, type ActionPlan } from "./workspace.js";
 /** A known fix for a diagnostic, expressed as the equivalent semantic operation. */
 export interface Repair {
   /** The diagnostic code this repairs. */
-  readonly code: string;
+  readonly code: DiagnosticCode;
   /** The entity the diagnostic is about. */
   readonly entity: string;
   /** What the repair does, or why it cannot be applied automatically. */
@@ -86,8 +87,8 @@ function candidateFor(model: SemanticModel, diagnostic: Diagnostic): RepairCandi
   return [];
 }
 
-const SCOPE_CODES = new Set(["UNKNOWN_ELEMENT", "UNKNOWN_PIPE", "UNKNOWN_PARTIAL", "ROUTE_COMPONENT_NOT_IN_SCOPE"]);
-const STUB_CODES = new Set(["ROUTE_PARAM_NOT_INPUT", "STATIC_PATHS_MISSING", "STATIC_PAGE_WITHOUT_HEAD"]);
+const SCOPE_CODES = new Set<DiagnosticCode>(["UNKNOWN_ELEMENT", "UNKNOWN_PIPE", "UNKNOWN_PARTIAL", "ROUTE_COMPONENT_NOT_IN_SCOPE"]);
+const STUB_CODES = new Set<DiagnosticCode>(["ROUTE_PARAM_NOT_INPUT", "STATIC_PATHS_MISSING", "STATIC_PAGE_WITHOUT_HEAD"]);
 
 /**
  * Something exists but is not visible where it is used: export it from the

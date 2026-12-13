@@ -61,6 +61,13 @@ async function diffStat(project) {
   return { files, added, removed };
 }
 
+/** The agent's changes to the starter as a patch (lockfile excluded), so others can rebuild and re-score the trial. */
+export async function changePatch(project) {
+  await attempt("git", ["-c", "core.autocrlf=false", "add", "-A"], project);
+  const diff = await attempt("git", ["-c", "core.autocrlf=false", "diff", "--cached", "--binary", "HEAD", "--", ".", ":(exclude)package-lock.json"], project, 60_000, { keep: 0 });
+  return diff.ok ? diff.output : null;
+}
+
 export async function scoreProject(project, transcript, config = loadConfig()) {
   const result = { project, scoredAt: new Date().toISOString() };
   const build = await attempt("npm", ["run", "build"], project);
@@ -81,8 +88,8 @@ export async function scoreProject(project, transcript, config = loadConfig()) {
   }
   result.acceptancePassed = result.acceptance.filter((check) => check.ok).length;
   result.diff = await diffStat(project);
-  if (transcript && existsSync(transcript)) {
-    result.agent = transcriptMetrics(transcript);
+  if (transcript && (existsSync(transcript) || existsSync(`${transcript}.gz`))) {
+    result.agent = transcriptMetrics(transcript, config.agent.transcript);
   }
   return result;
 }

@@ -1,6 +1,6 @@
 {
   "name": "@midasjs/cli",
-  "version": "0.1.0-beta.0",
+  "version": "1.0.0-rc.1",
   "description": "The Midas.js command line (mds): inspect, generate, verify, and repair Midas applications.",
   "license": "MIT",
   "keywords": [
@@ -33,20 +33,28 @@
     ".": {
       "types": "./dist/cli.d.ts",
       "default": "./dist/cli.js"
-    }
+    },
+    "./schema/envelope.schema.json": "./schema/envelope.schema.json",
+    "./schema/config.schema.json": "./schema/config.schema.json"
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "docs",
+    "schema"
   ],
+  "scripts": {
+    "prepack": "node ../../scripts/bundle-docs.mjs",
+    "postpack": "node ../../scripts/bundle-docs.mjs --clean"
+  },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "dependencies": {
-    "@midasjs/compiler": "0.1.0-beta.0"
+    "@midasjs/compiler": "1.0.0-rc.1"
   },
   "publishConfig": {
     "access": "public",
-    "tag": "beta"
+    "tag": "next"
   }
 }

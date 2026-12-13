@@ -4,39 +4,26 @@
 //
 //   node scripts/prepare.mjs                  all frameworks in bench.config.json
 //   node scripts/prepare.mjs --framework react
+//   node scripts/prepare.mjs --midas 1.0.0-rc.1   pin Midas (default: versions.midas)
 //
 // Each starter is the framework's standard new-project template plus:
 //   - public/api/issues.json (the seed data) and SPEC.md
+//   - for Midas, the published packages (`npm create midas@<versions.midas>`)
 //   - for React, which has no router or test runner in its template: react-router,
 //     vitest, and jsdom, with "test": "vitest run" (Midas and Angular include both)
 //   - a git commit, so the agent's changes can be measured
-import { args, benchDir, copyDir, existsSync, loadConfig, mkdirSync, path, readFileSync, readJson, repoRoot, rmSync, run, writeFileSync, writeJson } from "./lib.mjs";
+import { args, benchDir, existsSync, loadConfig, mkdirSync, path, readFileSync, readJson, rmSync, run, writeFileSync, writeJson } from "./lib.mjs";
 
 const config = loadConfig();
 const options = args();
-const frameworks = options.framework ? [options.framework] : config.frameworks;
-const v = config.versions;
+const frameworks = options.framework ? String(options.framework).split(",") : config.frameworks;
+const v = { ...config.versions, ...(options.midas ? { midas: String(options.midas) } : {}) };
 mkdirSync(config.startersDir, { recursive: true });
 
 const STARTERS = {
   midas(target) {
-    // The packages are not on npm yet: install them from tarballs packed from
-    // this repository, as a user would get them from the registry.
-    const tarballs = path.join(config.startersDir, "_tarballs");
-    rmSync(tarballs, { recursive: true, force: true });
-    mkdirSync(tarballs, { recursive: true });
-    run("npm", ["run", "build"], repoRoot);
-    run("npm", ["pack", ...["core", "compiler", "cli", "create-midas"].flatMap((name) => ["-w", `packages/${name}`]), "--pack-destination", tarballs], repoRoot);
-    const version = readJson(path.join(repoRoot, "packages/core/package.json")).version;
-    const tarball = (name) => `file:${path.join(tarballs, `midasjs-${name}-${version}.tgz`).split(path.sep).join("/")}`;
-    run("node", [path.join(repoRoot, "packages/create-midas/dist/bin.js"), "issue-tracker", "--dir", path.basename(target)], path.dirname(target));
-    const manifest = readJson(path.join(target, "package.json"));
-    const local = { "@midasjs/core": tarball("core"), "@midasjs/compiler": tarball("compiler"), "@midasjs/cli": tarball("cli") };
-    manifest.dependencies["@midasjs/core"] = local["@midasjs/core"];
-    manifest.devDependencies["@midasjs/compiler"] = local["@midasjs/compiler"];
-    manifest.devDependencies["@midasjs/cli"] = local["@midasjs/cli"];
-    manifest.overrides = local;
-    writeJson(path.join(target, "package.json"), manifest);
+    // The published packages, exactly as a user gets them: npm create midas.
+    run("npm", ["create", "-y", `midas@${v.midas}`, "issue-tracker", "--", "--dir", path.basename(target)], path.dirname(target));
     run("npm", ["install", "--no-audit", "--no-fund"], target);
   },
 
@@ -64,6 +51,9 @@ for (const framework of frameworks) {
   const target = path.join(config.startersDir, framework);
   console.log(`\n=== ${framework} starter: ${target}`);
   rmSync(target, { recursive: true, force: true });
+  // Older versions of this script wrote <framework>.json here, which the Angular
+  // CLI mistakes for a workspace's angular.json.
+  rmSync(path.join(config.startersDir, `${framework}.json`), { force: true });
   STARTERS[framework](target);
 
   mkdirSync(path.join(target, "public/api"), { recursive: true });
@@ -79,6 +69,13 @@ for (const framework of frameworks) {
   run("git", ["init", "-q"], target);
   run("git", ["-c", "core.autocrlf=false", "add", "-A"], target);
   run("git", [...git, "commit", "-q", "-m", "starter"], target);
-  writeJson(path.join(config.startersDir, `${framework}.json`), { framework, preparedAt: new Date().toISOString(), versions: v });
+  // The versions npm actually resolved, since config versions are ranges or tags.
+  const lock = readJson(path.join(target, "package-lock.json"));
+  const installed = Object.fromEntries(
+    ["@midasjs/core", "@midasjs/compiler", "@midasjs/cli", "react", "react-router", "@angular/core", "vite", "vitest", "typescript"]
+      .map((name) => [name, lock.packages?.[`node_modules/${name}`]?.version])
+      .filter(([, version]) => version),
+  );
+  writeJson(path.join(config.startersDir, `${framework}.starter.json`), { framework, preparedAt: new Date().toISOString(), versions: v, installed });
 }
 console.log(`\nStarters are in ${config.startersDir}`);

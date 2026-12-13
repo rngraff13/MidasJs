@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ANALYZER_REVISION, analyzeProject, hashContent, readProjectConfig, relativePath } from "./analyzer.js";
 import type { SemanticModel } from "./schema.js";
+import { CONFIG_FILE } from "./rules.js";
 import { discoverTestFiles } from "./tests.js";
 
 /** Location of the persisted semantic index, relative to the project root. */
@@ -51,6 +52,9 @@ export function indexStatus(root: string, model: SemanticModel | null): IndexSta
   const config = readProjectConfig(root);
   const current = new Set(config.sourceFiles.map((file) => relativePath(config.root, file)));
   current.add(relativePath(config.root, config.configFile));
+  if (existsSync(path.join(config.root, CONFIG_FILE))) {
+    current.add(CONFIG_FILE);
+  }
   discoverTestFiles(config.root).forEach((file) => current.add(relativePath(config.root, file)));
 
   const changed: string[] = [];

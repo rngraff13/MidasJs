@@ -1,5 +1,5 @@
 import { ChangeDetector } from "../change-detector.js";
-import { compiledDefinition, resolveTemplate } from "../compiled.js";
+import { compiledDefinition, resolveView } from "../compiled.js";
 import { dependenciesOf, Injector } from "../di/injector.js";
 import { MidasError } from "../errors.js";
 import type { HasHead, HeadContributor, HeadDefinition } from "../head.js";
@@ -50,6 +50,8 @@ export class ComponentHost<T extends object = object> implements Checkable, Head
   private islandInputs: Record<string, unknown> | null = null;
   private initialized = false;
   private destroyed = false;
+  /** Inputs changed since the last check, for `onChanges()`. */
+  private changes: Record<string, { previous: unknown; current: unknown }> | null = null;
 
   /**
    * @param parentInjector The injector of the Component whose view contains
@@ -154,7 +156,19 @@ export class ComponentHost<T extends object = object> implements Checkable, Head
   }
 
   setInput(name: string, value: unknown): void {
-    (this.instance as Record<string, unknown>)[name] = value;
+    const instance = this.instance as Record<string, unknown>;
+    const previous = instance[name];
+    instance[name] = value;
+    if (this.initialized && !Object.is(previous, value)) {
+      this.changes ??= {};
+      // Several sets before one check keep the value seen at the last check.
+      const pending = this.changes[name];
+      if (pending && Object.is(pending.previous, value)) {
+        delete this.changes[name];
+      } else {
+        this.changes[name] = { previous: pending ? pending.previous : previous, current: value };
+      }
+    }
     if (this.islandInputs) {
       this.recordIslandInput(name, value);
     }
@@ -194,10 +208,21 @@ export class ComponentHost<T extends object = object> implements Checkable, Head
       if (typeof component.onInit === "function") {
         this.runtime.runHook(() => component.onInit!());
       }
+    } else if (this.changes) {
+      const changes = this.changes;
+      this.changes = null;
+      const component = this.instance as Partial<{ onChanges(changes: object): unknown }>;
+      if (Object.keys(changes).length && typeof component.onChanges === "function") {
+        this.runtime.runHook(() => component.onChanges!(changes));
+      }
     }
     if (!this.view) {
-      this.view = new View(this);
-      resolveTemplate(this.type)?.(this.view, this.instance);
+      const resolved = resolveView(this.type);
+      if (resolved?.styleScope) {
+        this.hostElement.setAttribute(`mh-${resolved.styleScope}`, "");
+      }
+      this.view = new View(this, this.module, resolved?.styleScope ?? null);
+      resolved?.template(this.view, this.instance);
       for (const node of this.view.rootNodes) {
         this.hostElement.appendChild(node);
       }

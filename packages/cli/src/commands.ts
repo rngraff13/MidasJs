@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import {
   ProjectConfigError,
   BUILT_IN_PIPE_CLASSES,
@@ -22,6 +24,7 @@ import {
 } from "@midasjs/compiler";
 import { usage, CommandError, type CommandContext, type CommandResult, type CommandSpec, type OptionSpec, type ParsedOptions } from "./command.js";
 import { ACTION_COMMANDS } from "./actions.js";
+import { DOCS_COMMANDS, ESSENTIALS } from "./docs.js";
 import { projectCreate } from "./project.js";
 import { cliVersion } from "./version.js";
 import { displayName, modulesImporting, resolveEntity, subclassesOf, usedBy } from "./entities.js";
@@ -679,13 +682,79 @@ const indexRefresh: CommandSpec = {
 };
 
 /** The entities and files a targeted `verify` covers, or `null` for the whole project. */
-function verifyScope(model: SemanticModel, options: ParsedOptions): { label: string; entities: Set<string>; files: Set<string> } | null {
+/** Files changed since a git ref (default HEAD: staged and unstaged), plus untracked files; relative to the project root. */
+function changedFiles(root: string, since: string): string[] {
+  const git = (...args: string[]) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    if (result.error || result.status !== 0) {
+      throw new CommandError(
+        "GIT_FAILED",
+        `--changed needs git: 'git ${args.join(" ")}' failed${result.stderr ? `: ${result.stderr.trim().split("\n")[0]!.replace(/\.+$/, "")}` : ""}.`,
+        { since },
+        ["mds verify"],
+      );
+    }
+    return result.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+  };
+  const indexDirectory = `${path.posix.dirname(INDEX_PATH)}/`;
+  return [...new Set([...git("diff", "--name-only", "--relative", since), ...git("ls-files", "--others", "--exclude-standard")])]
+    .map((file) => file.split(path.sep).join("/"))
+    .filter((file) => !file.startsWith(indexDirectory));
+}
+
+/** Entity ids an entity's source or views refer to. */
+function referencedIds(entity: Entity): string[] {
+  const ids: string[] = [];
+  const add = (values: readonly (string | null | undefined)[] | undefined) => values?.forEach((value) => value && ids.push(value));
+  if ("dependencies" in entity) add(entity.dependencies.map((dependency) => dependency.target));
+  if ("uses" in entity) add(entity.uses);
+  if ("pipes" in entity && entity.kind !== "module") add(entity.pipes as readonly string[]);
+  if ("base" in entity) add([entity.base]);
+  if (entity.kind === "component") add([...entity.partials, ...entity.islands, ...entity.services, entity.viewInheritedFrom]);
+  if (entity.kind === "module") add([...entity.components, ...entity.behaviors, ...entity.partials, ...entity.services, ...entity.pipes, ...entity.imports, entity.router]);
+  if (entity.kind === "router") {
+    const visit = (routes: readonly RouteEntry[]) =>
+      routes.forEach((route) => {
+        add([route.component, ...route.guards, route.lazy?.module]);
+        visit(route.children);
+      });
+    visit(entity.routes);
+  }
+  return ids;
+}
+
+function filesOf(entity: Entity): string[] {
+  const files = [entity.source.file];
+  const view = "renderedView" in entity ? entity.renderedView : "view" in entity ? entity.view : null;
+  if (view) files.push(view.file);
+  if ("styles" in entity && entity.styles) files.push(entity.styles.file);
+  return files;
+}
+
+function verifyScope(model: SemanticModel, options: ParsedOptions, root: string): { label: string; entities: Set<string>; files: Set<string> } | null {
   const target = typeof options["for"] === "string" ? options["for"] : null;
   const moduleName = typeof options["module"] === "string" ? options["module"] : null;
-  if (!target && !moduleName) {
+  const since = typeof options["since"] === "string" ? options["since"] : null;
+  const changed = options["changed"] === true || since !== null;
+  if (!target && !moduleName && !changed) {
     return null;
   }
   const entities = new Set<string>();
+  const extraFiles = new Set<string>();
+  let changedLabel: string | null = null;
+  if (changed) {
+    const files = new Set(changedFiles(root, since ?? "HEAD"));
+    files.forEach((file) => extraFiles.add(file));
+    const touched = new Set(model.entities.filter((entity) => filesOf(entity).some((file) => files.has(file))).map((entity) => entity.id));
+    touched.forEach((id) => entities.add(id));
+    // Direct dependents: a changed service can break the components that inject it.
+    for (const entity of model.entities) {
+      if (referencedIds(entity).some((id) => touched.has(id))) {
+        entities.add(entity.id);
+      }
+    }
+    changedLabel = `${files.size} changed file(s) since ${since ?? "HEAD"}: ${touched.size} entit${touched.size === 1 ? "y" : "ies"} and ${entities.size - touched.size} dependent(s)`;
+  }
   if (moduleName) {
     const module = resolveEntity(model, "module", moduleName);
     [module.id, ...module.components, ...module.behaviors, ...module.partials, ...module.services, ...module.pipes, ...(module.router ? [module.router] : [])].forEach((id) =>
@@ -700,17 +769,13 @@ function verifyScope(model: SemanticModel, options: ParsedOptions): { label: str
         : model.entities.find((candidate) => candidate.name === target) ?? findAnyEntity(model, target);
     entities.add(entity.id);
   }
-  const files = new Set<string>();
+  const files = new Set<string>(extraFiles);
   for (const entity of model.entities) {
     if (entities.has(entity.id)) {
-      files.add(entity.source.file);
-      const view = "renderedView" in entity ? entity.renderedView : "view" in entity ? entity.view : null;
-      if (view) {
-        files.add(view.file);
-      }
+      filesOf(entity).forEach((file) => files.add(file));
     }
   }
-  return { label: [moduleName && `module ${moduleName}`, target && `entity ${target}`].filter(Boolean).join(", "), entities, files };
+  return { label: [moduleName && `module ${moduleName}`, target && `entity ${target}`, changedLabel].filter(Boolean).join(", "), entities, files };
 }
 
 function findAnyEntity(model: SemanticModel, name: string): Entity {
@@ -730,13 +795,15 @@ const verify: CommandSpec = {
     REFRESH,
     { name: "for", type: "string", description: "Only diagnostics about this entity and its files, e.g. component:UserEditor or UserEditor." },
     { name: "module", type: "string", description: "Only diagnostics about this module and everything it declares or registers." },
+    { name: "changed", type: "boolean", description: "Only diagnostics about files changed in git (staged, unstaged, and untracked), the entities they define, and those entities' direct dependents." },
+    { name: "since", type: "string", description: "With --changed: compare against this git ref instead of HEAD (implies --changed), e.g. main." },
   ],
   output: "{ passed: boolean, errors: number, warnings: number, scope: string, index }",
   sideEffects: `May write ${INDEX_PATH} when the index is missing or stale.`,
   related: ["index.refresh", "component.inspect"],
   run(context, _args, options) {
     const loaded = load(context, options);
-    const area = verifyScope(loaded.model, options);
+    const area = verifyScope(loaded.model, options, context.root);
     const diagnostics = loaded.model.diagnostics.filter(
       (diagnostic) => !area || (diagnostic.entity && area.entities.has(diagnostic.entity)) || (diagnostic.location && area.files.has(diagnostic.location.file)),
     );
@@ -752,7 +819,10 @@ const verify: CommandSpec = {
       result: { passed, errors, warnings, scope: area?.label ?? "project", index: indexNote(loaded) },
       text,
       diagnostics,
-      next: entities.slice(0, 3).map((id) => `mds ${id.slice(0, id.indexOf(":"))} inspect ${displayName(id)}`),
+      next: [
+        ...entities.slice(0, 3).map((id) => `mds ${id.slice(0, id.indexOf(":"))} inspect ${displayName(id)}`),
+        ...(diagnostics.length ? ["mds repair list", `mds docs show error-codes --section ${diagnostics[0]!.code}`] : []),
+      ],
       exitCode: passed ? 0 : 1,
     };
   },
@@ -766,7 +836,7 @@ const verify: CommandSpec = {
  * kinds they apply to, to keep the guide short.
  */
 function commandGroups(): Record<string, string[]> {
-  const groups: Record<string, string[]> = { understand: [], create: [], wire: [], check: [], test: [] };
+  const groups: Record<string, string[]> = { learn: [], understand: [], create: [], change: [], wire: [], check: [], test: [] };
   const kindsFor = new Map<string, string[]>();
   const inspectable = new Set(COMMANDS.filter((spec) => spec.id.endsWith(".inspect")).map((spec) => spec.id.split(".")[0]!));
   for (const spec of COMMANDS) {
@@ -774,31 +844,48 @@ function commandGroups(): Record<string, string[]> {
     if (entity === "project" || entity === "guide" || entity === "capabilities" || entity === "describe" || entity === "index") {
       continue;
     }
-    if (operation === "create" || ((operation === "inspect" || operation === "list") && inspectable.has(entity!))) {
-      if (entity !== "application") {
-        const key = operation === "create" ? "create" : "inspect";
+    if (operation === "create" || operation === "remove" || operation === "rename" || operation === "references" || ((operation === "inspect" || operation === "list") && inspectable.has(entity!))) {
+      if (entity !== "application" && entity !== "route" && entity !== "test") {
+        const key = operation === "create" || operation === "remove" || operation === "rename" || operation === "references" ? operation : "inspect";
         kindsFor.set(key, [...new Set([...(kindsFor.get(key) ?? []), entity!])]);
         continue;
       }
     }
     const short = ["mds", ...spec.id.split("."), ...spec.arguments.map((argument) => `<${argument.name}>`)].join(" ");
     const group =
-      entity === "test" ? "test" : entity === "verify" || entity === "repair" ? "check" : /^(include-|import|export|add|guard)/.test(operation) ? "wire" : "understand";
+      entity === "docs"
+        ? "learn"
+        : entity === "test"
+          ? "test"
+          : entity === "verify" || entity === "repair" || entity === "rule"
+            ? "check"
+            : operation === "remove"
+              ? "change"
+              : /^(include-|import|export|add|guard)/.test(operation)
+                ? "wire"
+                : "understand";
     groups[group]!.push(short);
   }
-  groups["understand"]!.unshift(`mds <kind> inspect <name>, mds <kind> list    kinds: ${(kindsFor.get("inspect") ?? []).join(", ")}`);
+  groups["understand"]!.unshift(
+    `mds <kind> inspect <name>, mds <kind> list    kinds: ${(kindsFor.get("inspect") ?? []).join(", ")}`,
+    `mds <kind> references <name>    kinds: ${(kindsFor.get("references") ?? []).join(", ")}`,
+  );
   groups["create"]!.unshift(`mds <kind> create <name>    kinds: ${(kindsFor.get("create") ?? []).join(", ")}`);
+  groups["change"]!.unshift(
+    `mds <kind> rename <name> <new-name>    kinds: ${(kindsFor.get("rename") ?? []).join(", ")}`,
+    `mds <kind> remove <name>    kinds: ${(kindsFor.get("remove") ?? []).join(", ")}`,
+  );
   return groups;
 }
 
 const guide: CommandSpec = {
   id: "guide",
-  summary: "How to work on this project through the AUI: a step-by-step workflow, the commands for each step, and a current project summary. Start here.",
+  summary: "How to work on this project with mds: a step-by-step workflow, the commands for each step, and a current project summary. Start here.",
   arguments: [],
   options: [REFRESH],
-  output: "{ project: { rootModule, mounted, entities, pages, routes, diagnostics, tests } | null, workflow: string[], commands: Record<'understand' | 'create' | 'wire' | 'check' | 'test', string[]> }",
+  output: "{ project: { rootModule, mounted, entities, pages, routes, diagnostics, tests } | null, docs: string, workflow: string[], commands: Record<'learn' | 'understand' | 'create' | 'change' | 'wire' | 'check' | 'test', string[]> }",
   sideEffects: `May write ${INDEX_PATH} when the index is missing or stale.`,
-  related: ["capabilities", "describe", "application.inspect", "verify"],
+  related: ["docs.show", "capabilities", "describe", "application.inspect", "verify"],
   run(context, _args, options) {
     let project: Record<string, unknown> | null = null;
     const summary: string[] = [];
@@ -840,17 +927,20 @@ const guide: CommandSpec = {
       summary.push("No Midas project here (no tsconfig.json). Create one with: mds project create <name> [--template app|site]", "");
     }
     const workflow = [
-      `1. Orient: mds application inspect, mds route list, mds page list (or mds <kind> list).`,
-      `2. Inspect before changing: mds page inspect ${example.page}, mds component inspect ${example.component}, mds module inspect ${example.module}. They show dependencies, users, routes, and diagnostics.`,
-      `3. Create and wire with the commands below instead of writing skeletons or registrations by hand. Add --dry-run to preview a diff.`,
-      `4. Implement: edit logic, markup, and styles directly in the files mds created.`,
-      `5. Check: mds verify --for <Entity> (or the whole project); when it reports problems, mds repair list, then mds repair apply.`,
-      `6. Test: mds test relevant <Entity> prints the tests to run and the command to run them.`,
+      `1. Learn Midas first: mds docs show ${ESSENTIALS} has the decorators, view syntax, routing, data loading, and test patterns. mds docs search "<words>" finds the rest.`,
+      `2. Orient: mds application inspect, mds route list, mds page list (or mds <kind> list).`,
+      `3. Inspect before changing: mds page inspect ${example.page}, mds component inspect ${example.component}, mds module inspect ${example.module}. They show dependencies, users, routes, and diagnostics; mds <kind> references <name> lists every file and line that uses one.`,
+      `4. Create and wire with the commands below instead of writing skeletons or registrations by hand. Add --dry-run to preview a diff.`,
+      `5. Implement: edit logic, markup, and styles directly in the files mds created.`,
+      `6. Check: mds verify --changed (or --for <Entity>, or the whole project); when it reports problems, mds repair list, then mds repair apply. mds docs show error-codes --section <CODE> explains any code.`,
+      `7. Test: mds test run --for <Entity> runs the tests that reach it and reports failures; mds test create <Entity> writes a first test.`,
     ];
     const commands = commandGroups();
     const text = [
       ...summary,
       `Midas ${cliVersion()}`,
+      "",
+      `New to Midas? Read this first: mds docs show ${ESSENTIALS}`,
       "",
       "Workflow",
       ...workflow.map((step) => `  ${step}`),
@@ -858,7 +948,7 @@ const guide: CommandSpec = {
       ...Object.entries(commands).flatMap(([group, list]) => [`${group[0]!.toUpperCase()}${group.slice(1)}`, ...list.map((command) => `  ${command}`), ""]),
       "Every command: --json for structured output; mds describe <command> for options. Actions verify the project after applying.",
     ].join("\n");
-    return { result: { project, workflow, commands }, text, next: ["mds application inspect", "mds capabilities"] };
+    return { result: { project, docs: `mds docs show ${ESSENTIALS}`, workflow, commands }, text, next: [`mds docs show ${ESSENTIALS}`, "mds application inspect"] };
   },
 };
 
@@ -948,6 +1038,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   guide,
   capabilities,
   describe,
+  ...DOCS_COMMANDS,
   projectCreate,
   componentInspect,
   listCommand("component"),

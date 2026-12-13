@@ -23,6 +23,7 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+      - run: npm run api -- --check
       - run: npm run docs:reference -- --check
       - run: npm run tutorial:check
       - run: npm run build -w examples/basics
@@ -31,5 +32,7 @@ jobs:
       - run: npx mds verify --root examples/tutorial
       - run: npm run build -w site
       - run: npx mds verify --root site
+      # Bundles the VS Code extension (client, language server, compiler).
+      - run: npm run build -w packages/vscode
       # Installs the packed packages into a fresh project outside the workspace.
       - run: node scripts/smoke-test.mjs

@@ -12,7 +12,7 @@ You will create and wire most of the app with `mds`, the Midas command line. It 
 You need Node.js 22.22.2 or later (or 24.15+, or 26+). Create a project from the `app` template, install it, and start the development server:
 
 ```bash
-npm create midas@beta reading-list
+npm create midas@next reading-list
 cd reading-list
 npm install
 npm run dev

@@ -1,4 +1,5 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,7 +39,8 @@ describe("self-description", () => {
     expect(code).toBe(0);
     expect(envelope.ok).toBe(true);
     const result = envelope.result as { entities: Record<string, string[]>; commands: Array<{ id: string }> };
-    expect(result.entities["component"]).toEqual(["inspect", "list", "create"]);
+    expect(result.entities["component"]).toEqual(["inspect", "list", "create", "references", "remove", "rename"]);
+    expect(result.entities["route"]).toEqual(expect.arrayContaining(["add", "remove"]));
     expect(result.entities["module"]).toEqual(expect.arrayContaining(["include-component", "include-service"]));
     expect(result.commands.map((command) => command.id)).toContain("verify");
   });
@@ -309,15 +311,214 @@ describe("new projects and guidance", () => {
     expect(existsSync(path.join(work, "dry-app"))).toBe(false);
   }, 120_000);
 
+  it("project create --minimal starts bare, for apps and sites", () => {
+    for (const template of ["app", "site"]) {
+      const name = `bare-${template}`;
+      const created = json("valid", "project", "create", name, "--template", template, "--minimal", "--dir", `../${name}`);
+      expect(created.code).toBe(0);
+      const files = (created.envelope.result as { files: string[] }).files.map((file) => file.replace(`../${name}/`, ""));
+      expect(files).toEqual(expect.arrayContaining(["src/home.page.ts", "src/not-found.page.ts", "src/app.component.ts", "AGENTS.md"]));
+      expect(files.filter((file) => /greeting|about|\.spec\./.test(file))).toEqual([]);
+      expect(JSON.parse(readFileSync(path.join(work, name, "package.json"), "utf8")).scripts.test).toBe("vitest run --passWithNoTests");
+      expect(json(name, "verify").envelope.result, template).toMatchObject({ passed: true, errors: 0, warnings: 0 });
+    }
+    expect(json("bare-site", "route", "list").envelope.result).toMatchObject({ routes: [{ path: "/", render: "static" }, { path: "/**" }] });
+  }, 120_000);
+
   it("guide summarizes the project and groups the commands by step", () => {
     const { envelope } = json("static", "guide");
     const result = envelope.result as { project: { rootModule: string; tests: number }; workflow: string[]; commands: Record<string, string[]> };
     expect(result.project).toMatchObject({ rootModule: "SiteModule", mounted: ["SiteRoot"], routes: { static: 4 } });
-    expect(result.workflow[0]).toMatch(/^1\. Orient/);
+    expect(result.workflow[0]).toMatch(/^1\. Learn Midas first: mds docs show essentials/);
+    expect(result.workflow[1]).toMatch(/^2\. Orient/);
+    expect(result.commands["learn"]).toEqual(["mds docs list", "mds docs show <topic>", "mds docs search <query>"]);
     expect(result.commands["create"]![0]).toMatch(/^mds <kind> create <name> {4}kinds: component, page/);
     expect(result.commands["wire"]).toContain("mds route add <path> <target>");
-    expect(result.commands["check"]).toEqual(["mds repair list", "mds repair apply", "mds verify"]);
+    expect(result.commands["change"]).toEqual([
+      expect.stringMatching(/^mds <kind> rename <name> <new-name> {4}kinds: component, page/),
+      expect.stringMatching(/^mds <kind> remove <name> {4}kinds: component, page/),
+      "mds route remove <route>",
+    ]);
+    expect(result.commands["test"]).toEqual(expect.arrayContaining(["mds test create <entity>", "mds test run", "mds test coverage"]));
+    expect(result.commands["check"]).toEqual(["mds repair list", "mds repair apply", "mds rule list", "mds verify"]);
+    expect(result.commands["understand"]).toContainEqual(expect.stringMatching(/^mds <kind> references <name> {4}kinds: component, page/));
     expect(mds("does-not-exist-dir", "guide").output).toContain("mds project create <name>");
+  }, 60_000);
+});
+
+describe("remove and rename", () => {
+  const project = "refactor-actions";
+  const file = (relative: string) => path.join(work, project, relative);
+  beforeAll(() => {
+    cpSync(path.join(fixtures, "actions"), path.join(work, project), { recursive: true });
+  });
+
+  it("refuses to remove an entity that is still used, listing each use", () => {
+    const { code, envelope } = json(project, "service", "remove", "User");
+    expect(code).toBe(2);
+    expect(envelope.error?.code).toBe("ENTITY_IN_USE");
+    const usages = (envelope.error?.details as { usages: Array<{ file: string; line: number }> }).usages;
+    expect(usages.map((usage) => usage.file)).toEqual(["src/users/user-list.component.ts"]);
+  });
+
+  it("removes a component: registrations, imports, and files", () => {
+    const dry = json(project, "component", "remove", "UserList", "--dry-run");
+    expect(dry.code).toBe(0);
+    expect(existsSync(file("src/users/user-list.component.ts"))).toBe(true);
+    const { code, envelope } = json(project, "component", "remove", "UserList");
+    expect(code).toBe(0);
+    expect((envelope.result as { verification: unknown }).verification).toEqual({ errors: 0, warnings: 0 });
+    const changes = (envelope.result as { changes: Array<{ file: string; kind: string }> }).changes;
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { file: "src/users/users.module.ts", kind: "modify", descriptions: ["unregister UserListComponent"] },
+        expect.objectContaining({ file: "src/users/user-list.component.ts", kind: "delete" }),
+        expect.objectContaining({ file: "src/users/user-list.component.html", kind: "delete" }),
+      ]),
+    );
+    const module = readFileSync(file("src/users/users.module.ts"), "utf8");
+    expect(module).not.toContain("UserList");
+    expect(module).toContain("@Module({ components: [UserBadgeComponent], services: [UserService], exports: [] })");
+  });
+
+  it("renames a component: class, files, imports, selector, and views", () => {
+    const { code, envelope } = json(project, "component", "rename", "UserBadge", "MemberBadgeComponent");
+    // HomePage uses the badge without UsersModule exporting it: a fixture problem the rename keeps and reports.
+    expect(code).toBe(1);
+    expect(envelope.diagnostics?.map((diagnostic) => diagnostic.code)).toEqual(["UNKNOWN_ELEMENT"]);
+    expect(existsSync(file("src/users/user-badge.component.ts"))).toBe(false);
+    const source = readFileSync(file("src/users/member-badge.component.ts"), "utf8");
+    expect(source).toContain('@Component({ selector: "member-badge", view: "./member-badge.component.html" })');
+    expect(source).toContain("export class MemberBadgeComponent {}");
+    expect(readFileSync(file("src/users/users.module.ts"), "utf8")).toContain('import { MemberBadgeComponent } from "./member-badge.component.js";');
+    expect(readFileSync(file("src/home.page.html"), "utf8")).toContain("<member-badge></member-badge>");
+  });
+
+  it("refuses names that are taken or invalid", () => {
+    expect(json(project, "service", "rename", "User", "AuditService").envelope.error?.code).toBe("NAME_TAKEN");
+    expect(json(project, "service", "rename", "User", "user-service").envelope.error?.code).toBe("INVALID_NAME");
+  });
+
+  it("removes a route but keeps its component", () => {
+    const { code, envelope } = json(project, "route", "remove", "profile/:id");
+    expect(code).toBe(0);
+    expect((envelope.result as { verification: unknown }).verification).toEqual({ errors: 0, warnings: 0 });
+    const router = readFileSync(file("src/app.router.ts"), "utf8");
+    expect(router).not.toContain("profile/:id");
+    expect(router).toContain('{ path: "**", component: HomePage }');
+  });
+});
+
+describe("verify --changed", () => {
+  const project = "changed";
+  const root = () => path.join(work, project);
+  const git = (...args: string[]) => {
+    const result = spawnSync("git", ["-c", "user.name=mds-test", "-c", "user.email=mds-test@example.invalid", ...args], { cwd: root(), encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+  };
+  beforeAll(() => {
+    cpSync(path.join(fixtures, "valid"), root(), { recursive: true });
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-q", "-m", "start");
+  });
+
+  it("checks only changed files, their entities, and direct dependents", () => {
+    const clean = json(project, "verify", "--changed");
+    expect(clean.code).toBe(0);
+    expect((clean.envelope.result as { scope: string }).scope).toBe("0 changed file(s) since HEAD: 0 entities and 0 dependent(s)");
+
+    const service = path.join(root(), "src", "todos", "todo.service.ts");
+    const original = readFileSync(service, "utf8");
+    writeFileSync(service, `${original}\n// edited\n`);
+    const changed = json(project, "verify", "--changed");
+    const scope = (changed.envelope.result as { scope: string }).scope;
+    expect(scope).toMatch(/^1 changed file\(s\) since HEAD: 1 entity and [1-9]\d* dependent\(s\)$/);
+    writeFileSync(service, original);
+  });
+
+  it("reports a bad ref", () => {
+    expect(json(project, "verify", "--since", "no-such-ref").envelope.error?.code).toBe("GIT_FAILED");
+  });
+});
+
+describe("test create", () => {
+  const project = "test-actions";
+  beforeAll(() => {
+    cpSync(path.join(fixtures, "actions"), path.join(work, project), { recursive: true });
+  });
+
+  it("writes a ComponentTester test for a component", () => {
+    const { envelope } = json(project, "test", "create", "UserList");
+    // Exit code 1: the fixture's UserListComponent has a deliberate SERVICE_NOT_REGISTERED error.
+    expect((envelope.result as { changes: Array<{ kind: string }> }).changes).toEqual([expect.objectContaining({ file: "src/users/user-list.component.spec.ts", kind: "create" })]);
+    const spec = readFileSync(path.join(work, project, "src/users/user-list.component.spec.ts"), "utf8");
+    expect(spec).toContain(`// @${"vitest"}-environment jsdom`); // split so Vitest does not read it as this file's pragma
+    expect(spec).toContain('import { UsersModule } from "./users.module.js";');
+    expect(spec).toContain("tester = new ComponentTester(UserListComponent, {\n      module: UsersModule,");
+    expect(spec).toContain("// replace: [[UserService, { /* a stand-in */ }]],");
+  });
+
+  it("writes a plain test for a service, and never overwrites", () => {
+    const audit = json(project, "test", "create", "Audit");
+    expect(audit.code).toBe(0);
+    expect(audit.envelope.next).toContain("npx vitest run src/users/audit.service.spec.ts");
+    expect(readFileSync(path.join(work, project, "src/users/audit.service.spec.ts"), "utf8")).toContain("const service = new AuditService();");
+    expect(json(project, "test", "create", "Audit").envelope.error?.code).toBe("FILE_EXISTS");
+  });
+});
+
+describe("docs", () => {
+  it("lists the guide and reference, starting with essentials", () => {
+    const { code, envelope } = json("valid", "docs", "list");
+    expect(code).toBe(0);
+    const result = envelope.result as { start: string; pages: Array<{ kind: string; topic: string; title: string }> };
+    expect(result.start).toBe("mds docs show essentials");
+    expect(result.pages.find((page) => page.topic === "essentials")).toMatchObject({ kind: "reference", title: "Essentials" });
+    expect(result.pages.map((page) => page.topic)).toContain("routing");
+    expect(new Set(result.pages.map((page) => page.topic)).size).toBe(result.pages.length);
+  });
+
+  it("shows a page as Markdown with site links turned into commands", () => {
+    const { envelope } = json("valid", "docs", "show", "essentials");
+    const result = envelope.result as { markdown: string; sections: Array<{ anchor: string }> };
+    expect(result.markdown).toMatch(/^# Essentials\n/);
+    expect(result.markdown).toContain("(mds docs show routing)");
+    expect(result.markdown).not.toMatch(/\]\(\/(guide|reference)\//);
+    expect(result.sections.map((section) => section.anchor)).toEqual(expect.arrayContaining(["views", "routing", "tests"]));
+  });
+
+  it("shows one section by anchor or heading words", () => {
+    const byAnchor = json("valid", "docs", "show", "routing", "--section", "parameters-are-inputs").envelope.result as { section: string; markdown: string };
+    expect(byAnchor.section).toBe("Parameters are inputs");
+    expect(byAnchor.markdown).toMatch(/^# Routing: Parameters are inputs/);
+    expect(byAnchor.markdown).not.toContain("## Layouts");
+    expect((json("valid", "docs", "show", "guide/routing", "--section", "Parameters").envelope.result as { section: string }).section).toBe("Parameters are inputs");
+  });
+
+  it("suggests similar topics and lists sections on misses", () => {
+    const page = json("valid", "docs", "show", "templates");
+    expect(page.code).toBe(2);
+    expect(page.envelope.error?.code).toBe("DOC_NOT_FOUND");
+    expect(page.envelope.next).toEqual(expect.arrayContaining(["mds docs show template-syntax", "mds docs show components-and-templates"]));
+    const section = json("valid", "docs", "show", "routing", "--section", "nope");
+    expect(section.envelope.error?.code).toBe("DOC_SECTION_NOT_FOUND");
+  });
+
+  it("search ranks the section about the words first", () => {
+    const hits = (json("valid", "docs", "search", "route parameter").envelope.result as { hits: Array<{ title: string; heading: string; command: string }> }).hits;
+    expect(hits[0]).toMatchObject({ title: "Routing", heading: "Parameters are inputs", command: "mds docs show routing --section parameters-are-inputs" });
+    expect((json("valid", "docs", "search", "zzzz-nothing").envelope.result as { hits: unknown[] }).hits).toEqual([]);
+  });
+
+  it("create commands for entities with views point to the template syntax", () => {
+    cpSync(path.join(fixtures, "actions"), path.join(work, "docs-actions"), { recursive: true });
+    const component = json("docs-actions", "component", "create", "DocsHint", "--module", "AppModule");
+    expect(component.envelope.ok).toBe(true);
+    expect(component.envelope.next).toContain("mds docs show template-syntax");
+    const service = json("docs-actions", "service", "create", "DocsHint", "--module", "AppModule");
+    expect(service.envelope.ok).toBe(true);
+    expect(service.envelope.next).not.toContain("mds docs show template-syntax");
   }, 60_000);
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "create-midas",
-  "version": "0.1.0-beta.0",
-  "description": "Create a Midas.js project: npm create midas@beta my-app",
+  "version": "1.0.0-rc.1",
+  "description": "Create a Midas.js project: npm create midas@next my-app",
   "license": "MIT",
   "keywords": [
     "midas",
@@ -31,10 +31,10 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "dependencies": {
-    "@midasjs/cli": "0.1.0-beta.0"
+    "@midasjs/cli": "1.0.0-rc.1"
   },
   "publishConfig": {
     "access": "public",
-    "tag": "beta"
+    "tag": "next"
   }
 }

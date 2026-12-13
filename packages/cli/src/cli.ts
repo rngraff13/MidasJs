@@ -1,3 +1,4 @@
+import type { CommandErrorCode } from "@midasjs/core/internal";
 import path from "node:path";
 import { ProjectConfigError, type Diagnostic } from "@midasjs/compiler";
 import { CommandError, usage, type CommandResult, type CommandSpec, type ParsedOptions } from "./command.js";
@@ -9,12 +10,20 @@ export interface CliIO {
   write(text: string): void;
 }
 
-/** The `--json` envelope. Field names are stable. */
+/**
+ * Version of the `--json` envelope and result formats. Within a major version of
+ * Midas, fields are only added, never renamed or removed; a breaking change to
+ * the output increments this number.
+ */
+export const SCHEMA_VERSION = 1;
+
+/** The `--json` envelope. Field names are stable; see `schema/envelope.schema.json`. */
 export interface Envelope {
+  readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly ok: boolean;
   readonly command: string | null;
   readonly result?: unknown;
-  readonly error?: { readonly code: string; readonly message: string; readonly details: Readonly<Record<string, unknown>> };
+  readonly error?: { readonly code: CommandErrorCode; readonly message: string; readonly details: Readonly<Record<string, unknown>> };
   readonly diagnostics: readonly Diagnostic[];
   readonly next: readonly string[];
 }
@@ -97,7 +106,7 @@ export function runCli(argv: readonly string[], io: CliIO): number {
   const json = argv.includes("--json");
   if (argv.length > 0 && argv.every((word) => word === "--version" || word === "-v" || word === "--json")) {
     const version = cliVersion();
-    io.write(json ? `${JSON.stringify({ ok: true, command: "version", result: { version }, diagnostics: [], next: [] }, null, 2)}\n` : `mds ${version}\n`);
+    io.write(json ? `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, ok: true, command: "version", result: { version }, diagnostics: [], next: [] }, null, 2)}\n` : `mds ${version}\n`);
     return 0;
   }
   let command: string | null = null;
@@ -125,6 +134,7 @@ export function runCli(argv: readonly string[], io: CliIO): number {
     const options: ParsedOptions = parsed.options;
     const result: CommandResult = parsed.spec.run({ root }, parsed.positional, options);
     const envelope: Envelope = {
+      schemaVersion: SCHEMA_VERSION,
       ok: true,
       command,
       result: result.result,
@@ -141,11 +151,13 @@ export function runCli(argv: readonly string[], io: CliIO): number {
           ? new CommandError(error.code, error.message, {}, ["mds --root <project-dir> ..."])
           : new CommandError("INTERNAL_ERROR", error instanceof Error ? error.message : String(error));
     const envelope: Envelope = {
+      schemaVersion: SCHEMA_VERSION,
       ok: false,
       command,
       error: { code: failure.code, message: failure.message, details: failure.details },
       diagnostics: [],
-      next: failure.next,
+      // Every code is explained in the error code reference; point there when there is nothing more specific to try.
+      next: failure.next.length ? failure.next : [`mds docs show error-codes --section ${failure.code}`],
     };
     io.write(render(envelope, null, json));
     return failure.code === "INTERNAL_ERROR" ? 70 : 2;

@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // Members tagged @internal (framework wiring such as Injector.replace) stay out of the published types.
+    "stripInternal": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.spec.ts", "src/**/__fixtures__"]

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "midas.config.json",
+  "description": "Project settings for the mds command. Architecture rules are checked by mds verify; see mds docs show architecture-rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "Shown in diagnostics and by mds rule list." },
+          "description": { "type": "string", "description": "Why the rule exists; shown with each violation." },
+          "severity": { "enum": ["error", "warning"], "default": "error" },
+          "modules": { "type": "string", "description": "Import rules: the modules the rule applies to (a name glob such as *Module, or a path glob such as src/features/**)." },
+          "entities": { "type": "string", "description": "Injection and colocation rules: the entities the rule applies to (a name glob, an id glob such as pipe:*, or a path glob)." },
+          "mayImport": { "$ref": "#/$defs/patterns", "description": "The selected modules may import only modules matching these patterns." },
+          "mayNotImport": { "$ref": "#/$defs/patterns", "description": "The selected modules may not import modules matching these patterns." },
+          "mayInject": { "$ref": "#/$defs/patterns", "description": "The selected entities may inject only services matching these patterns." },
+          "mayNotInject": { "$ref": "#/$defs/patterns", "description": "The selected entities may not inject services matching these patterns." },
+          "colocate": { "const": true, "description": "Entities live in their declaring module's directory or below it." }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          { "required": ["modules"], "anyOf": [{ "required": ["mayImport"] }, { "required": ["mayNotImport"] }] },
+          { "required": ["entities"], "anyOf": [{ "required": ["mayInject"] }, { "required": ["mayNotInject"] }] },
+          { "required": ["colocate"] }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "patterns": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -19,9 +19,10 @@ export const projectCreate: CommandSpec = {
   options: [
     { name: "template", type: "string", description: `Template: ${Object.entries(TEMPLATES).map(([name, summary]) => `'${name}' (${summary})`).join("; ")} Default 'app'.` },
     { name: "dir", type: "string", description: "Directory to create, relative to the current directory. Defaults to the name." },
+    { name: "minimal", type: "boolean", description: "Start bare: a root Component, a home page, and a not-found page; no example Service, test, or About page." },
     { name: "dry-run", type: "boolean", description: "List the files that would be created without writing anything." },
   ],
-  output: "{ name, template, directory, dryRun, files: string[], next: string[] }",
+  output: "{ name, template, minimal, directory, dryRun, files: string[], next: string[] }",
   sideEffects: "Creates a new directory with the project's files. Never writes into a non-empty directory. Does not install dependencies.",
   related: ["guide", "capabilities"],
   run(context, args, options) {
@@ -44,22 +45,23 @@ export const projectCreate: CommandSpec = {
     }
 
     const workspace = new Workspace(context.root);
-    const files = templateFiles(name, template);
+    const minimal = options["minimal"] === true;
+    const files = templateFiles(name, template, { minimal });
     for (const [file, content] of Object.entries(files)) {
       workspace.create(path.posix.join(relativeDirectory, file), content, `${template} template`);
     }
-    const plan = workspace.plan(`Create ${template} project '${name}' in ${relativeDirectory}/`);
+    const plan = workspace.plan(`Create ${minimal ? "minimal " : ""}${template} project '${name}' in ${relativeDirectory}/`);
     const next = [`cd ${relativeDirectory}`, "npm install", "npm run dev", "npx mds guide"];
     const listing = plan.changes.map((change) => `  create  ${change.file}`);
     if (options["dry-run"] === true) {
       return {
-        result: { name, template, directory: relativeDirectory, dryRun: true, files: plan.changes.map((change) => change.file), next },
+        result: { name, template, minimal, directory: relativeDirectory, dryRun: true, files: plan.changes.map((change) => change.file), next },
         text: [`Plan: ${plan.summary}`, ...listing, "", plan.changes.map(unifiedDiff).join("\n")].join("\n"),
       };
     }
     applyPlan(context.root, plan);
     return {
-      result: { name, template, directory: relativeDirectory, dryRun: false, files: plan.changes.map((change) => change.file), next },
+      result: { name, template, minimal, directory: relativeDirectory, dryRun: false, files: plan.changes.map((change) => change.file), next },
       text: [`Created: ${plan.summary}`, ...listing, "", "Then:", ...next.map((command) => `  ${command}`)].join("\n"),
     };
   },

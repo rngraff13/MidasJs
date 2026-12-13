@@ -60,7 +60,8 @@ export function parseMarkdown(source: string): ParsedMarkdown {
     const heading = /^(#{2,3})\s+(.*)$/.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: "heading", level: heading[1]!.length as 2 | 3, text: heading[2]!.trim() });
+      const text = heading[2]!.trim();
+      blocks.push({ kind: "heading", level: heading[1]!.length as 2 | 3, text, anchor: anchorOf(text) });
       index++;
       continue;
     }
@@ -179,4 +180,13 @@ export function markAdded(previous: readonly string[], next: readonly string[]):
     }
   }
   return next.map((text, index) => ({ text, added: added[index]! && text.trim() !== "" }));
+}
+
+/** A heading's id: lower case, with runs of other characters as `-` (the same anchors `mds docs show --section` uses). */
+export function anchorOf(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/`/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }

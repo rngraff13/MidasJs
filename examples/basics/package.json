@@ -10,11 +10,11 @@
     "mds": "mds"
   },
   "dependencies": {
-    "@midasjs/core": "0.1.0-beta.0"
+    "@midasjs/core": "1.0.0-rc.1"
   },
   "devDependencies": {
-    "@midasjs/cli": "0.1.0-beta.0",
-    "@midasjs/compiler": "0.1.0-beta.0",
+    "@midasjs/cli": "1.0.0-rc.1",
+    "@midasjs/compiler": "1.0.0-rc.1",
     "jsdom": "^30.1.1"
   }
 }

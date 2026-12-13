@@ -1,0 +1,10 @@
+<input [field]="form.fields.name">
+<input type="number" [field]="form.fields.age">
+<input type="checkbox" [field]="form.fields.agree">
+<select [field]="form.fields.plan">
+  <option *for="let plan of plans" [value]="plan">{{ plan }}</option>
+</select>
+<input type="radio" value="s" [field]="form.fields.size">
+<input type="radio" value="m" [field]="form.fields.size">
+<select multiple [field]="form.fields.tags"><option value="a">A</option><option>b</option></select>
+<textarea [field]="form.fields.name" (blur)="form.validate()"></textarea>

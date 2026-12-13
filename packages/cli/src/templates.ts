@@ -8,7 +8,7 @@ export const TEMPLATES: Readonly<Record<TemplateName, string>> = {
 };
 
 /** The Midas version new projects depend on: the release this CLI belongs to. */
-const MIDAS_VERSION = "^0.1.0-beta.0";
+const MIDAS_VERSION = "^1.0.0-rc.1";
 
 function title(name: string): string {
   return name
@@ -18,8 +18,15 @@ function title(name: string): string {
     .join(" ");
 }
 
-export function templateFiles(name: string, template: TemplateName): Record<string, string> {
+export interface TemplateOptions {
+  /** No example Service, test, or extra page: a root Component, a home page, and a not-found page. */
+  readonly minimal?: boolean;
+}
+
+export function templateFiles(name: string, template: TemplateName, options: TemplateOptions = {}): Record<string, string> {
   const site = template === "site";
+  const minimal = options.minimal === true;
+  const about = site && !minimal;
   const appTitle = title(name);
   const render = site ? `, render: "static"` : "";
   return {
@@ -29,14 +36,14 @@ export function templateFiles(name: string, template: TemplateName): Record<stri
         private: true,
         version: "0.0.0",
         type: "module",
-        scripts: { dev: "vite", build: "vite build", preview: "vite preview", test: "vitest run", mds: "mds" },
+        scripts: { dev: "vite", build: "vite build", preview: "vite preview", test: minimal ? "vitest run --passWithNoTests" : "vitest run", mds: "mds" },
         dependencies: { "@midasjs/core": MIDAS_VERSION },
         devDependencies: {
           "@midasjs/cli": MIDAS_VERSION,
           "@midasjs/compiler": MIDAS_VERSION,
           jsdom: "^30.1.1",
           typescript: "~6.0.3",
-          vite: "^8.3.1",
+          vite: "^8.4.2",
           vitest: "^5.0.3",
         },
       },
@@ -94,28 +101,26 @@ new Application(AppModule).mount(AppComponent, document.getElementById("app")!);
 `,
 
     "src/app.module.ts": `import { Module } from "@midasjs/core";
-import { AppComponent } from "./app.component.js";
+${about ? `import { AboutPage } from "./about.page.js";\n` : ""}import { AppComponent } from "./app.component.js";
 import { AppRouter } from "./app.router.js";
-import { GreetingService } from "./greeting.service.js";
-import { HomePage } from "./home.page.js";
+${minimal ? "" : `import { GreetingService } from "./greeting.service.js";\n`}import { HomePage } from "./home.page.js";
 import { NotFoundPage } from "./not-found.page.js";
-${site ? `import { AboutPage } from "./about.page.js";\n` : ""}
+
 @Module({
-  components: [AppComponent, HomePage, ${site ? "AboutPage, " : ""}NotFoundPage],
-  services: [GreetingService],
-  router: AppRouter,
+  components: [AppComponent, HomePage, ${about ? "AboutPage, " : ""}NotFoundPage],
+${minimal ? "" : "  services: [GreetingService],\n"}  router: AppRouter,
 })
 export class AppModule {}
 `,
 
     "src/app.router.ts": `import { Router } from "@midasjs/core";
-import { HomePage } from "./home.page.js";
+${about ? `import { AboutPage } from "./about.page.js";\n` : ""}import { HomePage } from "./home.page.js";
 import { NotFoundPage } from "./not-found.page.js";
-${site ? `import { AboutPage } from "./about.page.js";\n` : ""}
+
 @Router({
   routes: [
     { path: "", component: HomePage${render} },
-${site ? `    { path: "about", component: AboutPage${render} },\n` : ""}    { path: "**", component: NotFoundPage${render} },
+${about ? `    { path: "about", component: AboutPage${render} },\n` : ""}    { path: "**", component: NotFoundPage${render} },
   ],
 })
 export class AppRouter {}
@@ -137,11 +142,11 @@ export class AppComponent implements HasHead {
 
     "src/app.component.html": `<header class="header">
   <a class="brand" link="/">{{ name }}</a>
-${site ? `  <nav><a link="/about">About</a></nav>\n` : ""}</header>
+${about ? `  <nav><a link="/about">About</a></nav>\n` : ""}</header>
 <router-outlet></router-outlet>
 `,
 
-    "src/greeting.service.ts": `import { Service } from "@midasjs/core";
+    ...(minimal ? {} : { "src/greeting.service.ts": `import { Service } from "@midasjs/core";
 
 /** Application state lives in Services, scoped by the module that registers them. */
 @Service()
@@ -163,8 +168,19 @@ describe("GreetingService", () => {
   });
 });
 `,
+    }),
 
-    "src/home.page.ts": site
+    "src/home.page.ts": minimal
+      ? `import { Page, type HasHead, type HeadDefinition } from "@midasjs/core";
+
+@Page({ view: "./home.page.html" })
+export class HomePage implements HasHead {
+  head(): HeadDefinition {
+    return { title: ${JSON.stringify(appTitle)}${site ? `, description: ${JSON.stringify(`${appTitle}, built with Midas.js.`)}, canonical: "/"` : ""} };
+  }
+}
+`
+      : site
       ? `import { Page, type HasHead, type HeadDefinition } from "@midasjs/core";
 import { GreetingService } from "./greeting.service.js";
 
@@ -192,7 +208,10 @@ export class HomePage implements HasHead {
 }
 `,
 
-    "src/home.page.html": site
+    "src/home.page.html": minimal
+      ? `<h1>${appTitle}</h1>
+`
+      : site
       ? `<h1>{{ greetings.greet(${JSON.stringify(appTitle)}) }}</h1>
 <p>This page is static HTML, written at build time. Edit <code>src/home.page.html</code> to change it.</p>
 `
@@ -203,7 +222,7 @@ export class HomePage implements HasHead {
 </label>
 `,
 
-    ...(site
+    ...(about
       ? {
           "src/about.page.ts": `import { Page, type HasHead, type HeadDefinition } from "@midasjs/core";
 
@@ -279,16 +298,28 @@ dist/
 
 This is a Midas.js application: TypeScript-first and object-oriented, with HTML views.
 
-Midas includes an Agent User Interface (AUI): the \`mds\` command. It knows the application's
-architecture (modules, components, pages, services, routes, tests) and makes structural changes
-correctly. Use it instead of reading and wiring framework code by hand.
+Midas is new, so you probably have not seen its APIs before. Do not guess them from Angular or
+React, and do not read the compiled code in \`node_modules\`: the documentation for the installed
+version is built into the \`mds\` command.
 
 - **Start every task with \`npx mds guide\`.** It prints the workflow and a current summary of this project.
-- **Inspect before changing:** \`npx mds <kind> inspect <Name>\` shows dependencies, users, routes, and diagnostics.
+- **Before writing code, read \`npx mds docs show essentials\`:** decorators, view syntax, routing, data
+  loading, and tests on one page. \`npx mds docs search "<words>"\` and \`npx mds docs list\` find the rest.
+
+\`mds\` also knows the application's architecture (modules, components, pages, services, routes, tests)
+and makes structural changes correctly:
+
+- **Inspect before changing:** \`npx mds <kind> inspect <Name>\` shows dependencies, users, routes, and diagnostics;
+  \`npx mds <kind> references <Name>\` lists every file and line that uses it.
 - **Create and wire with \`mds\`** (\`component create\`, \`page create\`, \`service create\`, \`module import\`,
   \`route add\`, …) instead of writing skeletons or registrations by hand. Add \`--dry-run\` to preview.
-- **After changing code, run \`npx mds verify\`** (or \`--for <Entity>\`). If it reports problems, run \`npx mds repair list\`.
-- **Find the tests to run** with \`npx mds test relevant <Entity>\`.
+- **Rename and remove with \`mds\`** (\`npx mds <kind> rename <Old> <New>\`, \`npx mds <kind> remove <Name>\`): they update
+  imports, registrations, file names, and selectors in views, and refuse to remove what is still used.
+- **After changing code, run \`npx mds verify\`** (\`--changed\` for what changed since the last commit, \`--for <Entity>\`
+  for one entity). If it reports problems, run \`npx mds repair list\`; \`npx mds docs show error-codes --section <CODE>\`
+  explains any code. Project rules in \`midas.config.json\` are checked too (\`npx mds rule list\`).
+- **Tests:** \`npx mds test run --for <Entity>\` runs the tests that reach it and reports failures; \`npx mds test create <Entity>\`
+  writes a starting test; \`npx mds test coverage\` shows what has no tests.
 - Add \`--json\` to any command for structured output; \`npx mds capabilities\` lists every command.
 
 Write application logic, markup, and styles by editing files directly; \`mds\` handles the framework structure.
@@ -306,7 +337,7 @@ npm install
 npm run dev        # development server
 npm test           # tests
 npm run build      # production build${site ? " (static pages, sitemap.xml)" : ""}
-npx mds guide      # how to work on this project with the mds AUI
+npx mds guide      # how to work on this project with mds
 \`\`\`
 `,
   };

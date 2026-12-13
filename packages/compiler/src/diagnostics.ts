@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 /** A 1-based position in a source file. `file` is project-relative in the semantic model. */
 export interface SourceLocation {
   readonly file: string;
@@ -9,7 +10,7 @@ export type Severity = "error" | "warning";
 
 export interface Diagnostic {
   /** Stable, machine-readable code, e.g. `SERVICE_NOT_REGISTERED`. */
-  readonly code: string;
+  readonly code: DiagnosticCode;
   readonly severity: Severity;
   readonly message: string;
   readonly location?: SourceLocation;

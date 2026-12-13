@@ -4,10 +4,16 @@
   "type": "module",
   "description": "Has a coding agent build the same app in Midas, React, and Angular, and compares the runs.",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "prepare-starters": "node scripts/prepare.mjs",
+    "selfcheck": "node scripts/selfcheck.mjs",
     "bench": "node scripts/run.mjs",
     "score": "node scripts/score.mjs",
-    "report": "node scripts/report.mjs"
+    "report": "node scripts/report.mjs",
+    "compare": "node scripts/compare.mjs",
+    "rescore": "node scripts/rescore.mjs",
+    "publish-run": "node scripts/publish.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.2"

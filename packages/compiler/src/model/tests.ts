@@ -120,3 +120,31 @@ export function relevantTests(model: SemanticModel, id: EntityId, options: { rea
   }
   return results.sort((a, b) => a.distance - b.distance || a.file.localeCompare(b.file));
 }
+
+/** Whether tests reach an entity: a test imports it, or only tests of entities that depend on it. */
+export type CoverageStatus = "direct" | "indirect" | "none";
+
+export interface EntityCoverage {
+  readonly id: EntityId;
+  readonly status: CoverageStatus;
+  /** Test files that import the entity. */
+  readonly tests: readonly string[];
+  /** Test files that reach it only through dependents, nearest first. */
+  readonly indirect: readonly string[];
+}
+
+/** Kinds whose behavior tests exercise; Models, Modules, Routers, Abstract Components, and Partial Views are covered through these. */
+const TESTABLE = new Set<Entity["kind"]>(["component", "service", "pipe", "guard", "behavior"]);
+
+/** For each testable entity, the tests that import it and the tests that reach it through dependents. */
+export function testCoverage(model: SemanticModel): EntityCoverage[] {
+  return model.entities
+    .filter((entity) => TESTABLE.has(entity.kind))
+    .map((entity) => {
+      const relevant = relevantTests(model, entity.id);
+      const tests = relevant.filter((test) => test.distance === 0).map((test) => test.file);
+      const indirect = relevant.filter((test) => test.distance > 0).map((test) => test.file);
+      return { id: entity.id, status: tests.length ? "direct" : indirect.length ? "indirect" : "none", tests, indirect } satisfies EntityCoverage;
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}

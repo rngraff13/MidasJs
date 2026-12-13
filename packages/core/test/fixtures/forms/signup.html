@@ -1,0 +1,15 @@
+<form (submit)="$event.preventDefault(); submit()">
+  <input id="name" [field]="form.fields.name">
+  <small id="name-error" *if="form.fields.name.visibleError">{{ form.fields.name.visibleError }}</small>
+  <input id="age" type="number" [field]="form.fields.age">
+  <input id="agree" type="checkbox" [field]="form.fields.agree">
+  <select id="plan" [field]="form.fields.plan">
+    <option [value]="null">Choose</option>
+    <option *for="let plan of plans" [value]="plan">{{ plan.name }}</option>
+  </select>
+  <input id="size-s" type="radio" name="size" value="s" [field]="form.fields.size">
+  <input id="size-m" type="radio" name="size" value="m" [field]="form.fields.size">
+  <input id="email" type="email" [field]="form.fields.email">
+  <p id="form-error" *if="form.error">{{ form.error }}</p>
+  <button type="submit">Sign up</button>
+</form>

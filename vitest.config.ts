@@ -10,6 +10,7 @@ export default defineConfig({
     alias: [
       { find: /^@midasjs\/core\/internal$/, replacement: coreSource("internal.ts") },
       { find: /^@midasjs\/core\/routing$/, replacement: coreSource("routing.ts") },
+      { find: /^@midasjs\/core\/testing$/, replacement: coreSource("testing.ts") },
       { find: /^@midasjs\/core$/, replacement: coreSource("index.ts") },
       {
         find: /^@midasjs\/compiler$/,

@@ -1,3 +1,4 @@
+import type { CommandErrorCode, DiagnosticCode } from "@midasjs/core/internal";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { BUILT_IN_PIPE_CLASSES } from "@midasjs/core/routing";
@@ -24,9 +25,12 @@ import {
   generateTypeCheckBlock,
   TCB_PRELUDE,
   type TcbMapping,
+  type TcbProbe,
+  type TcbProbeResult,
   type TcbResolver,
   type TypeCheckBlock,
 } from "../template/tcb.js";
+import { checkArchitecture, readArchitectureConfig } from "./rules.js";
 import { analyzeRouting, type ParamCheck, type RouteClass, type RouteContext, type RoutingAnalysis } from "./routes.js";
 import { discoverTestFiles } from "./tests.js";
 import type {
@@ -53,7 +57,17 @@ import type {
 export interface AnalyzeOptions {
   /** Project root containing `tsconfig.json`. */
   readonly root: string;
+  /** Unsaved file contents by absolute path (editors); read instead of the files on disk. */
+  readonly overlay?: ReadonlyMap<string, string>;
+  /**
+   * Parsed source files kept between analyses (editors). Files whose text is
+   * unchanged are not parsed again, which makes repeated analysis much faster.
+   */
+  readonly cache?: SourceFileCache;
 }
+
+/** Parsed TypeScript files by absolute path, reused while their text is unchanged. */
+export type SourceFileCache = Map<string, ts.SourceFile>;
 
 /** TypeScript diagnostics that are noise inside generated type-check blocks. */
 const IGNORED_TCB_CODES = new Set([6133, 6138, 6192, 6196, 6198, 6199, 6205, 7027]);
@@ -87,7 +101,7 @@ export interface ProjectConfig {
 export class ProjectConfigError extends Error {
   override readonly name = "ProjectConfigError";
   constructor(
-    readonly code: string,
+    readonly code: CommandErrorCode,
     message: string,
   ) {
     super(message);
@@ -167,7 +181,72 @@ export const ANALYZER_REVISION = 8;
 
 /** Builds the semantic model for the project at `options.root`. */
 export function analyzeProject(options: AnalyzeOptions): SemanticModel {
-  return new Analyzer(readProjectConfig(options.root)).run();
+  return new Analyzer(readProjectConfig(options.root), options).run();
+}
+
+/** What the template editor needs to know about a view or partial file. */
+export interface TemplateOwner {
+  /** The class the view is checked against, or the partial. */
+  readonly entity: EntityId;
+  readonly kind: "component" | "abstract-component" | "behavior" | "partial";
+  /** Absolute path of the class's file; `null` for a partial. */
+  readonly classFile: string | null;
+  /** Declaring module whose scope the template sees, or `null`. */
+  readonly module: EntityId | null;
+}
+
+export interface TemplateScopeEntry {
+  /** The tag or pipe name as written in templates. */
+  readonly name: string;
+  /** The entity, or `framework:pipe:<name>` for a built-in pipe. */
+  readonly entity: EntityId;
+}
+
+/** Components, partials, and pipes a template may use. */
+export interface TemplateScope {
+  readonly components: readonly TemplateScopeEntry[];
+  /** Tags are `partial-<name>`. */
+  readonly partials: readonly (TemplateScopeEntry & { readonly inputs: readonly { readonly name: string; readonly type: string; readonly optional: boolean }[] })[];
+  readonly pipes: readonly (TemplateScopeEntry & { readonly className: string })[];
+}
+
+/** A generated TypeScript file containing a probe, for the language service. */
+export interface ProbeFile {
+  /** Absolute path the text stands in for (the class file, or a partial's virtual file). */
+  readonly fileName: string;
+  readonly text: string;
+  /** Offset in `text` where the rewritten probe code starts. */
+  readonly offset: number;
+  readonly probe: TcbProbeResult;
+  /** Length of the original file at the start of `text`; generated code follows. */
+  readonly originalLength: number;
+  /** Template positions of generated lines (0-based file lines), for mapping results back. */
+  readonly lines: ReadonlyMap<number, Position>;
+  /** The template file generated lines map to. */
+  readonly templateFile: string;
+}
+
+/** Analysis kept alive for an editor: the model plus template probing. */
+export interface EditorAnalysis {
+  readonly model: SemanticModel;
+  /** Generated files the project's templates import (partial input types), by absolute path. */
+  readonly virtualFiles: ReadonlyMap<string, string>;
+  owner(templateFile: string): TemplateOwner | null;
+  scope(templateFile: string): TemplateScope | null;
+  /**
+   * The type-check file for `templateFile` with its current (unsaved) text,
+   * plus probe code placed in the scope of the expression starting at
+   * `probe.position`. `null` when the file is not a template or no expression
+   * starts there.
+   */
+  probe(templateFile: string, templateText: string, probe: TcbProbe): ProbeFile | null;
+}
+
+/** Analyzes the project and keeps what an editor needs to answer questions about templates. */
+export function analyzeForEditor(options: AnalyzeOptions): EditorAnalysis {
+  const analyzer = new Analyzer(readProjectConfig(options.root), options);
+  const model = analyzer.run();
+  return analyzer.editorAnalysis(model);
 }
 
 class Analyzer {
@@ -179,6 +258,8 @@ class Analyzer {
   private readonly partialsByFile = new Map<string, PartialRecord>();
   private readonly partialsById = new Map<EntityId, PartialRecord>();
   private readonly views = new Map<EntityId, ViewRecord>();
+  /** Scoped styles files, by entity. */
+  private readonly styleFiles = new Map<EntityId, string>();
   private readonly modelTypes: ModelTypeRecord[] = [];
   /** Entities using each pipe, filled while building view usage. */
   private readonly pipeUsers = new Map<PipeReference, Set<EntityId>>();
@@ -187,15 +268,29 @@ class Analyzer {
   private readonly program: ts.Program;
   private readonly checker: ts.TypeChecker;
   private readonly host: ts.CompilerHost;
+  private readonly overlay: ReadonlyMap<string, string>;
+  /** Kept after `run()` for editor probes. */
+  private owners = new Map<EntityId, EntityId>();
+  private scopes = new Map<EntityId, ModuleScope>();
+  private checkedVirtualFiles = new Map<string, string>();
 
-  constructor(private readonly config: ProjectConfig) {
-    this.host = ts.createCompilerHost(config.parsed.options, true);
+  constructor(
+    private readonly config: ProjectConfig,
+    options: Pick<AnalyzeOptions, "overlay" | "cache"> = {},
+  ) {
+    this.overlay = new Map([...(options.overlay ?? new Map<string, string>())].map(([file, text]) => [path.resolve(file), text]));
+    this.host = overlayHost(ts.createCompilerHost(config.parsed.options, true), this.overlay, options.cache);
     this.program = ts.createProgram({ rootNames: config.sourceFiles, options: config.parsed.options, host: this.host });
     this.checker = this.program.getTypeChecker();
   }
 
+  /** Reads a file, preferring unsaved editor contents. */
+  private readFile(fileName: string): string | undefined {
+    return this.overlay.get(path.resolve(fileName)) ?? ts.sys.readFile(fileName);
+  }
+
   run(): SemanticModel {
-    this.sources[this.relative(this.config.configFile)] = hashContent(ts.sys.readFile(this.config.configFile) ?? "");
+    this.sources[this.relative(this.config.configFile)] = hashContent(this.readFile(this.config.configFile) ?? "");
     this.collectTypeScriptDiagnostics();
     this.extractEntities();
     const tests = this.collectTests();
@@ -203,6 +298,8 @@ class Analyzer {
     const modules = this.buildModules();
     const owners = this.ownership(modules);
     const scopes = this.moduleScopes(modules);
+    this.owners = owners;
+    this.scopes = scopes;
     const providers = this.providers(modules);
     this.readViews();
     const application = this.findBootstrap();
@@ -257,6 +354,13 @@ class Analyzer {
 
     this.typeCheck(entities, owners, scopes, routing.paramChecks);
 
+    // Project architecture rules (midas.config.json), checked against the finished entities.
+    const architecture = readArchitectureConfig(this.config.root);
+    if (architecture.file) {
+      this.sources[architecture.file] = hashContent(this.readFile(path.join(this.config.root, architecture.file)) ?? "");
+      this.diagnostics.push(...architecture.diagnostics, ...checkArchitecture(entities, architecture.rules));
+    }
+
     return {
       schemaVersion: 1,
       analyzer: ANALYZER_REVISION,
@@ -276,7 +380,7 @@ class Analyzer {
   }
 
   private report(
-    code: string,
+    code: DiagnosticCode,
     message: string,
     entity: EntityId,
     location?: SourceLocation,
@@ -447,7 +551,7 @@ class Analyzer {
   private collectTests(): TestEntry[] {
     const entries: TestEntry[] = [];
     for (const fileName of discoverTestFiles(this.config.root)) {
-      const text = ts.sys.readFile(fileName);
+      const text = this.readFile(fileName);
       if (text === undefined) {
         continue;
       }
@@ -495,7 +599,7 @@ class Analyzer {
       this.report("INVALID_PARTIAL_NAME", `'${file}' must be a kebab-case file named '<name>.partial.html'.`, module.id, module.extracted.location);
       return null;
     }
-    const source = ts.sys.readFile(fileName);
+    const source = this.readFile(fileName);
     if (source === undefined) {
       this.report("PARTIAL_NOT_FOUND", `Partial file '${file}' of '${module.extracted.name}' does not exist.`, module.id, module.extracted.location);
       return null;
@@ -718,7 +822,7 @@ class Analyzer {
     const kind = record.extracted.kind;
     const isComponentLike = kind === "component" || kind === "abstract-component";
     // Inherited parameters are reported once, on the class that declares them.
-    const report = (code: string, message: string) => {
+    const report = (code: DiagnosticCode, message: string) => {
       if (declaredIn === record) {
         this.report(code, message, record.id, parameter.location);
       }
@@ -781,11 +885,24 @@ class Analyzer {
         continue;
       }
       const view = stringOption(record.extracted.options, "view");
+      const styles = stringOption(record.extracted.options, "styles");
+      if (styles) {
+        const stylesFile = path.resolve(path.dirname(record.fileName), styles);
+        const css = this.readFile(stylesFile);
+        if (css === undefined) {
+          this.report("STYLES_NOT_FOUND", `Styles '${styles}' of '${record.extracted.name}' do not exist.`, record.id, record.extracted.location);
+        } else if (!view) {
+          this.report("STYLES_WITHOUT_VIEW", `'${record.extracted.name}' has styles but no view of its own; styles belong with the view they style.`, record.id, record.extracted.location);
+        } else {
+          this.sources[this.relative(stylesFile)] = hashContent(css);
+          this.styleFiles.set(record.id, stylesFile);
+        }
+      }
       if (!view) {
         continue;
       }
       const fileName = path.resolve(path.dirname(record.fileName), view);
-      const source = ts.sys.readFile(fileName);
+      const source = this.readFile(fileName);
       if (source === undefined) {
         this.report("VIEW_NOT_FOUND", `View '${view}' of '${record.extracted.name}' does not exist.`, record.id, record.extracted.location);
         continue;
@@ -932,6 +1049,7 @@ class Analyzer {
       name: extracted.name,
       source: extracted.location,
       view: ownView ? { file: this.relative(ownView.fileName) } : null,
+      styles: this.styleFiles.has(record.id) ? { file: this.relative(this.styleFiles.get(record.id)!) } : null,
       inputs: this.inheritedMembers(record, "inputs"),
       outputs: this.inheritedMembers(record, "outputs"),
       dependencies,
@@ -1053,6 +1171,7 @@ class Analyzer {
       source: record.extracted.location,
       module,
       view: view ? { file: this.relative(view.fileName) } : null,
+      styles: this.styleFiles.has(record.id) ? { file: this.relative(this.styleFiles.get(record.id)!) } : null,
       dependencies: this.dependencies(record, providers),
       ownedBy: [...ownedBy].sort(),
       uses: usage.uses,
@@ -1255,6 +1374,75 @@ class Analyzer {
       }
     }
     this.diagnostics.push(...checker.run());
+    this.checkedVirtualFiles = checker.virtualFiles();
+  }
+
+  // ---- editor support ----------------------------------------------------
+
+  editorAnalysis(model: SemanticModel): EditorAnalysis {
+    return {
+      model,
+      virtualFiles: this.checkedVirtualFiles,
+      owner: (templateFile) => this.templateOwner(templateFile),
+      scope: (templateFile) => {
+        const owner = this.templateOwner(templateFile);
+        return owner ? this.templateScope(owner.module) : null;
+      },
+      probe: (templateFile, templateText, probe) => this.probeTemplate(templateFile, templateText, probe),
+    };
+  }
+
+  private templateOwner(templateFile: string): TemplateOwner | null {
+    const fileName = path.resolve(templateFile);
+    const partial = this.partialsByFile.get(fileName);
+    if (partial) {
+      return { entity: partial.id, kind: "partial", classFile: null, module: this.owners.get(partial.id) ?? null };
+    }
+    const view = [...this.views.values()].find((candidate) => path.resolve(candidate.fileName) === fileName);
+    if (!view) {
+      return null;
+    }
+    // An Abstract Component's view is checked against a concrete Component that renders it, when there is one.
+    const record =
+      view.owner.extracted.kind === "abstract-component"
+        ? (this.records.find((candidate) => candidate.extracted.kind === "component" && this.renderedView(candidate) === view) ?? view.owner)
+        : view.owner;
+    return {
+      entity: record.id,
+      kind: record.extracted.kind as TemplateOwner["kind"],
+      classFile: record.fileName,
+      module: this.owners.get(record.id) ?? null,
+    };
+  }
+
+  private templateScope(module: EntityId | null): TemplateScope {
+    const scope = module ? this.scopes.get(module) : undefined;
+    const components = [...(scope?.components ?? new Map<string, EntityId>())].map(([name, entity]) => ({ name, entity }));
+    const partials = [...(scope?.partials ?? new Map<string, EntityId>())].map(([name, entity]) => ({
+      name: `partial-${name}`,
+      entity,
+      inputs: (this.partialsById.get(entity)?.parsed.inputs ?? []).map((input) => ({ name: input.name, type: input.type, optional: input.defaultValue !== null })),
+    }));
+    const pipes = [
+      ...Object.entries(BUILT_IN_PIPE_CLASSES).map(([name, className]) => ({ name, entity: `framework:pipe:${name}`, className })),
+      ...[...(scope?.pipes ?? new Map<string, EntityId>())].map(([name, entity]) => ({ name, entity, className: this.byId.get(entity)?.extracted.name ?? name })),
+    ];
+    return { components, partials, pipes };
+  }
+
+  private probeTemplate(templateFile: string, templateText: string, probe: TcbProbe): ProbeFile | null {
+    const owner = this.templateOwner(templateFile);
+    if (!owner) {
+      return null;
+    }
+    const scope = owner.module ? this.scopes.get(owner.module) : undefined;
+    const checker = new TemplateTypeChecker(this, this.config, this.host, this.program);
+    if (owner.kind === "partial") {
+      const partial = this.partialsById.get(owner.entity)!;
+      return checker.probePartial({ ...partial, parsed: parsePartial(templateText) }, scope, probe);
+    }
+    const record = this.byId.get(owner.entity)!;
+    return checker.probeClass(record, { owner: record, fileName: path.resolve(templateFile), bound: bindTemplate(templateText) }, scope, probe);
   }
 
   // Accessors used by TemplateTypeChecker.
@@ -1279,7 +1467,7 @@ interface TcbFile {
   /** Original source (empty for virtual partial files). */
   readonly original: string;
   readonly imports: Map<string, string>;
-  readonly blocks: Array<{ code: string; mappings: readonly TcbMapping[]; reportFile: string; entity: EntityId }>;
+  readonly blocks: Array<{ code: string; mappings: readonly TcbMapping[]; reportFile: string; entity: EntityId; probe: TcbProbeResult | null }>;
 }
 
 /**
@@ -1367,18 +1555,67 @@ class TemplateTypeChecker {
   }
 
   /** A view checked as a method of an abstract subclass of `record`. */
-  addClassBlock(record: ClassRecord, view: ViewRecord, scope: ModuleScope | undefined): void {
+  addClassBlock(record: ClassRecord, view: ViewRecord, scope: ModuleScope | undefined, probe?: TcbProbe): TypeCheckBlock | null {
     const original = this.program.getSourceFile(record.fileName);
     if (!original) {
-      return;
+      return null;
     }
     const file = this.file(record.fileName, original.text);
     const block = generateTypeCheckBlock(view.bound.nodes, {
       component: record.extracted.name,
       typeParameterCount: record.extracted.node.typeParameters?.length ?? 0,
       ...this.resolver(file, record.fileName, scope),
+      ...(probe ? { probe } : {}),
     });
     this.addBlock(file, block, view.fileName, record.id);
+    return block;
+  }
+
+  /** The class file with only this view's type-check block, plus a probe. */
+  probeClass(record: ClassRecord, view: ViewRecord, scope: ModuleScope | undefined, probe: TcbProbe): ProbeFile | null {
+    const block = this.addClassBlock(record, view, scope, probe);
+    return block ? this.probeFile(path.resolve(record.fileName), view.fileName) : null;
+  }
+
+  /** A partial's virtual file with its body block, plus a probe. */
+  probePartial(partial: PartialRecord, scope: ModuleScope | undefined, probe: TcbProbe): ProbeFile | null {
+    this.addPartial(partial, scope, probe);
+    return this.probeFile(path.resolve(`${partial.fileName}${PARTIAL_TCB_SUFFIX}`), partial.fileName);
+  }
+
+  private probeFile(fileName: string, templateFile: string): ProbeFile | null {
+    const composed = this.compose().get(fileName);
+    const file = this.files.get(fileName);
+    const index = file?.blocks.findIndex((block) => block.probe) ?? -1;
+    if (!composed || !file || index < 0) {
+      return null;
+    }
+    const region = composed.regions[index]!;
+    const probe = file.blocks[index]!.probe!;
+    const lineStarts = [0];
+    for (let index = composed.text.indexOf("\n"); index >= 0; index = composed.text.indexOf("\n", index + 1)) {
+      lineStarts.push(index + 1);
+    }
+    const lines = new Map<number, Position>();
+    for (const [i, block] of file.blocks.entries()) {
+      for (const mapping of block.mappings) {
+        lines.set(composed.regions[i]!.startLine + mapping.line, mapping.position);
+      }
+    }
+    return {
+      fileName,
+      text: composed.text,
+      offset: lineStarts[region.startLine + probe.line]! + probe.column,
+      probe,
+      originalLength: file.original.length,
+      lines,
+      templateFile: path.resolve(templateFile),
+    };
+  }
+
+  /** Generated partial files, by absolute path. */
+  virtualFiles(): Map<string, string> {
+    return new Map([...this.compose()].filter(([fileName]) => fileName.endsWith(PARTIAL_TCB_SUFFIX)).map(([fileName, composed]) => [fileName, composed.text]));
   }
 
   /** Route parameters arrive as strings: each receiving `@Input()` must accept `string`. */
@@ -1408,7 +1645,7 @@ class TemplateTypeChecker {
   }
 
   /** A partial's inputs type and body, in a virtual file next to the partial. */
-  addPartial(partial: PartialRecord, scope: ModuleScope | undefined): void {
+  addPartial(partial: PartialRecord, scope: ModuleScope | undefined, probe?: TcbProbe): void {
     const fileName = `${partial.fileName}${PARTIAL_TCB_SUFFIX}`;
     const file = this.file(fileName, "");
     const header: string[] = [];
@@ -1433,6 +1670,7 @@ class TemplateTypeChecker {
       partial.parsed.template.nodes,
       "Required<__MidasPartialInputs>",
       this.resolver(file, fileName, scope),
+      probe,
     );
     this.addBlock(file, body, partial.fileName, partial.id);
   }
@@ -1447,14 +1685,12 @@ class TemplateTypeChecker {
         entity,
       });
     }
-    file.blocks.push({ code: block.code, mappings: block.mappings, reportFile, entity });
+    file.blocks.push({ code: block.code, mappings: block.mappings, reportFile, entity, probe: block.probe ?? null });
   }
 
-  run(): Diagnostic[] {
-    if (this.files.size === 0) {
-      return this.diagnostics;
-    }
-    const overrides = new Map<string, { sourceFile: ts.SourceFile; originalLength: number; regions: Region[] }>();
+  /** The text of every generated file: original source, imports, prelude, then blocks. */
+  private compose(): Map<string, { text: string; regions: Region[] }> {
+    const result = new Map<string, { text: string; regions: Region[] }>();
     for (const [fileName, file] of this.files) {
       // Imports go first so virtual files can declare types that depend on them.
       let text = file.original ? `${file.original}\n` : "";
@@ -1467,8 +1703,19 @@ class TemplateTypeChecker {
         regions.push({ startLine: text.split("\n").length - 1, mappings: block.mappings, reportFile: block.reportFile, entity: block.entity });
         text += `${block.code}\n`;
       }
+      result.set(fileName, { text, regions });
+    }
+    return result;
+  }
+
+  run(): Diagnostic[] {
+    if (this.files.size === 0) {
+      return this.diagnostics;
+    }
+    const overrides = new Map<string, { sourceFile: ts.SourceFile; originalLength: number; regions: Region[] }>();
+    for (const [fileName, { text, regions }] of this.compose()) {
       const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
-      overrides.set(fileName, { sourceFile, originalLength: file.original.length, regions });
+      overrides.set(fileName, { sourceFile, originalLength: this.files.get(fileName)!.original.length, regions });
     }
 
     const baseHost = this.host;
@@ -1519,6 +1766,35 @@ class TemplateTypeChecker {
   }
 }
 
+/**
+ * A compiler host that reads unsaved editor contents first and reuses parsed
+ * files from `cache` while their text is unchanged.
+ */
+function overlayHost(base: ts.CompilerHost, overlay: ReadonlyMap<string, string>, cache: SourceFileCache | undefined): ts.CompilerHost {
+  if (overlay.size === 0 && !cache) {
+    return base;
+  }
+  return {
+    ...base,
+    fileExists: (fileName) => overlay.has(path.resolve(fileName)) || base.fileExists(fileName),
+    readFile: (fileName) => overlay.get(path.resolve(fileName)) ?? base.readFile(fileName),
+    getSourceFile: (fileName, languageVersion, onError, shouldCreate) => {
+      const key = path.resolve(fileName);
+      const text = overlay.get(key) ?? base.readFile(fileName);
+      if (text === undefined) {
+        return undefined;
+      }
+      const cached = cache?.get(key);
+      if (cached && cached.text === text) {
+        return cached;
+      }
+      const sourceFile = ts.createSourceFile(fileName, text, languageVersion, true);
+      cache?.set(key, sourceFile);
+      return sourceFile;
+    },
+  };
+}
+
 /** Drops repeated reports of the same problem at the same place. */
 function dedupe(diagnostics: readonly Diagnostic[]): Diagnostic[] {
   const seen = new Set<string>();
@@ -1548,7 +1824,7 @@ function valueExpressions(nodes: readonly BoundNode[]): Array<{ source: string; 
     if (node.structural) {
       result.push(node.structural.expression);
     }
-    for (const binding of [...node.properties, ...node.attributeBindings, ...node.classBindings, ...(node.link ? [node.link] : [])]) {
+    for (const binding of [...node.properties, ...node.attributeBindings, ...node.classBindings, ...(node.link ? [node.link] : []), ...(node.field ? [node.field] : [])]) {
       result.push(binding.expression);
     }
     node.children.forEach(visit);

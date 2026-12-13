@@ -1,0 +1,76 @@
+{
+  "name": "midasjs-vscode",
+  "private": true,
+  "displayName": "Midas.js",
+  "description": "Midas.js template support: errors as you type, completions, hovers, and go to definition in views and partials.",
+  "version": "0.1.0",
+  "publisher": "midasjs",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rngraff13/MidasJs.git",
+    "directory": "packages/vscode"
+  },
+  "homepage": "https://rngraff13.github.io/MidasJs/guide/editor-support",
+  "bugs": {
+    "url": "https://github.com/rngraff13/MidasJs/issues"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "midas",
+    "midasjs",
+    "templates",
+    "typescript"
+  ],
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "activationEvents": [
+    "onLanguage:html",
+    "workspaceContains:**/midas.config.json"
+  ],
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "configuration": {
+      "title": "Midas.js",
+      "properties": {
+        "midas.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and the Midas language server (Output > Midas.js)."
+        }
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "midas.config.json",
+        "url": "./schema/config.schema.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "midas.restartServer",
+        "title": "Midas: Restart Language Server"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "node build.mjs && npx --yes @vscode/vsce package --no-dependencies --out midasjs-vscode.vsix"
+  },
+  "devDependencies": {
+    "@midasjs/language-server": "1.0.0-rc.1",
+    "@types/vscode": "~1.91.0",
+    "esbuild": "^0.28.2",
+    "vscode-languageclient": "^12.0.0"
+  }
+}

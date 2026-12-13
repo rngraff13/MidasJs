@@ -1,0 +1,28 @@
+/* Scoped to TodoItemComponent's view: these rules cannot leak into other components. */
+:host {
+  display: block;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.done a {
+  text-decoration: line-through;
+  color: var(--muted);
+}

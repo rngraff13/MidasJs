@@ -4,8 +4,8 @@
   <p class="summary">{{ doc!.summary }}</p>
 
   <div class="block" *for="let block of doc!.blocks">
-    <h2 *if="block.kind === 'heading' && block.level === 2">{{ block.text }}</h2>
-    <h3 *if="block.kind === 'heading' && block.level === 3">{{ block.text }}</h3>
+    <h2 *if="block.kind === 'heading' && block.level === 2" [id]="block.anchor">{{ block.text }}</h2>
+    <h3 *if="block.kind === 'heading' && block.level === 3" [id]="block.anchor">{{ block.text }}</h3>
     <p *if="block.kind === 'paragraph'"><partial-inlines [inlines]="block.inlines"></partial-inlines></p>
     <ul *if="block.kind === 'list'">
       <li *for="let item of block.items"><partial-inlines [inlines]="item"></partial-inlines></li>

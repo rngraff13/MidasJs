@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   ActionError,
   applyAndVerify,
   findEntity,
+  CONFIG_FILE,
+  findReferences,
+  readArchitectureConfig,
   findRepairs,
   INDEX_PATH,
   loadModel,
@@ -12,16 +17,23 @@ import {
   planInclude,
   planIncludePartial,
   planModuleImport,
+  planRemove,
+  planRename,
   planRepairs,
+  planRouteRemove,
+  planTestCreate,
   planRouteAdd,
   planRouteGuard,
   relevantTests,
+  testCoverage,
   unifiedDiff,
   type ActionPlan,
   type CreatableKind,
   type Entity,
   type EntityKind,
   type ModuleList,
+  type RefactorKind,
+  type ReferenceKind,
   type SemanticModel,
 } from "@midasjs/compiler";
 import { CommandError, type CommandContext, type CommandResult, type CommandSpec, type OptionSpec, type ParsedOptions } from "./command.js";
@@ -34,7 +46,7 @@ const EXPORT: OptionSpec = { name: "export", type: "boolean", description: "Also
 
 const ACTION_EFFECTS = `Writes source files (never overwrites existing files), then re-analyzes and writes ${INDEX_PATH}. With --dry-run, writes nothing.`;
 const ACTION_OUTPUT =
-  "{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }";
+  "{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }";
 
 function stringOption(options: ParsedOptions, name: string): string | undefined {
   const value = options[name];
@@ -69,7 +81,7 @@ function runAction(context: CommandContext, options: ParsedOptions, plan: () => 
     throw error;
   }
   const changes = actionPlan.changes.map((change) => ({ file: change.file, kind: change.kind, descriptions: change.descriptions }));
-  const listing = changes.map((change) => `  ${change.kind === "create" ? "create" : "modify"}  ${change.file}  (${change.descriptions.join("; ")})`);
+  const listing = changes.map((change) => `  ${change.kind.padEnd(6)}  ${change.file}  (${change.descriptions.join("; ")})`);
   if (changes.length === 0) {
     return { result: { summary: actionPlan.summary, dryRun: options["dry-run"] === true, changes }, text: actionPlan.summary };
   }
@@ -157,7 +169,13 @@ function createCommand(kind: CreatableKind, summary: string, options: readonly O
           const created = plan.entities.find((id) => id.startsWith(`${entityKind}:`));
           const name = created ? displayName(created) : args[0]!;
           const inspect = kind === "page" ? `mds page inspect ${name}` : `mds ${entityKind} inspect ${name}`;
-          return [inspect, ...(text("module") && kind !== "module" ? [`mds module inspect ${text("module")}`] : []), ...(text("route") !== undefined ? ["mds route list"] : [])];
+          const hasView = kind === "component" || kind === "page" || kind === "behavior" || kind === "partial" || kind === "abstract-component";
+          return [
+            inspect,
+            ...(text("module") && kind !== "module" ? [`mds module inspect ${text("module")}`] : []),
+            ...(text("route") !== undefined ? ["mds route list"] : []),
+            ...(hasView && parsed["no-view"] !== true ? ["mds docs show template-syntax"] : []),
+          ];
         },
       );
     },
@@ -346,6 +364,136 @@ const routeGuard: CommandSpec = {
   },
 };
 
+const routeRemove: CommandSpec = {
+  id: "route.remove",
+  summary: "Remove a route (and its child routes) from its router. The routed Page or Component is kept.",
+  arguments: [{ name: "route", description: "The route, by full path (e.g. /pricing) or by the component it renders." }],
+  options: [DRY_RUN],
+  output: ACTION_OUTPUT,
+  sideEffects: "Edits the router's source, then re-analyzes and writes the index. With --dry-run, writes nothing.",
+  related: ["route.list", "router.inspect"],
+  run(context, args, options) {
+    checkRouteArgument(args[0]!);
+    return runAction(context, options, () => planRouteRemove(context.root, currentModel(context), args[0]!), () => ["mds route list"]);
+  },
+};
+
+// ---- remove and rename ------------------------------------------------------------
+
+const REMOVE_EFFECTS =
+  "Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.";
+const RENAME_EFFECTS =
+  "Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.";
+
+function inspectCommand(kind: RefactorKind, name: string): string {
+  return `mds ${kind} inspect ${name}`;
+}
+
+function removeCommand(kind: RefactorKind, noun: string): CommandSpec {
+  return {
+    id: `${kind}.remove`,
+    summary: `Remove a ${noun}: unregister it and delete its files. Refuses while it is still used, listing each use.`,
+    arguments: [{ name: "name", description: kind === "partial" ? "Partial name (e.g. user-card)." : `${noun} class name; the kind suffix is optional.` }],
+    options: [DRY_RUN],
+    output: ACTION_OUTPUT,
+    sideEffects: REMOVE_EFFECTS,
+    related: [`${kind}.inspect`, `${kind}.rename`, "verify"],
+    run(context, args, options) {
+      return runAction(context, options, () => planRemove(context.root, currentModel(context), kind, args[0]!), () => ["mds verify"]);
+    },
+  };
+}
+
+const REFERENCE_LABELS: Record<ReferenceKind, string> = {
+  import: "imports",
+  registration: "module registrations",
+  injection: "injections",
+  view: "views",
+  route: "routes",
+  extends: "subclasses",
+  test: "tests",
+  code: "code",
+};
+
+function referencesCommand(kind: RefactorKind, noun: string): CommandSpec {
+  return {
+    id: `${kind}.references`,
+    summary: `List every place that uses a ${noun}, with file and line: views, routes, registrations, imports, injections, tests, and other code.`,
+    arguments: [{ name: "name", description: kind === "partial" ? "Partial name (e.g. user-card)." : `${noun} class name; the kind suffix is optional.` }],
+    options: [],
+    output: "{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }",
+    sideEffects: `None, unless the index is missing or stale (then writes ${INDEX_PATH}).`,
+    related: [`${kind}.inspect`, `${kind}.rename`, ...(REFACTOR_KINDS.find(([candidate]) => candidate === kind)?.[2] ? [`${kind}.remove`] : [])],
+    run(context, args) {
+      let report;
+      try {
+        report = findReferences(context.root, currentModel(context), kind, args[0]!);
+      } catch (error) {
+        if (error instanceof ActionError) {
+          throw new CommandError(error.code, error.message, error.details, error.next);
+        }
+        throw error;
+      }
+      const counts: Partial<Record<ReferenceKind, number>> = {};
+      for (const reference of report.references) {
+        counts[reference.kind] = (counts[reference.kind] ?? 0) + 1;
+      }
+      const lines = [`${displayName(report.entity)}: ${report.references.length} reference(s)`];
+      for (const group of Object.keys(REFERENCE_LABELS) as ReferenceKind[]) {
+        const inGroup = report.references.filter((reference) => reference.kind === group);
+        if (inGroup.length) {
+          lines.push("", `${REFERENCE_LABELS[group]}:`, ...inGroup.map((reference) => `  ${reference.file}:${reference.line}:${reference.column}  ${reference.text}`));
+        }
+      }
+      return { result: { ...report, counts }, text: lines.join("\n"), next: [inspectCommand(kind, args[0]!)] };
+    },
+  };
+}
+
+function renameCommand(kind: RefactorKind, noun: string): CommandSpec {
+  const selector: OptionSpec[] = kind === "component" ? [{ name: "selector", type: "string", description: "New selector. Default: follows the new name when the old selector followed the old name; otherwise unchanged." }] : [];
+  return {
+    id: `${kind}.rename`,
+    summary: `Rename a ${noun} everywhere: class, references, files, and view usages.`,
+    arguments: [
+      { name: "name", description: kind === "partial" ? "Current partial name." : `Current ${noun} class name; the kind suffix is optional.` },
+      { name: "new-name", description: kind === "partial" ? "New kebab-case partial name." : "New PascalCase class name, including any kind suffix (e.g. TaskItemComponent)." },
+    ],
+    options: [...selector, DRY_RUN],
+    output: ACTION_OUTPUT,
+    sideEffects: RENAME_EFFECTS,
+    related: [`${kind}.inspect`, "verify"],
+    run(context, args, options) {
+      return runAction(
+        context,
+        options,
+        () => planRename(context.root, currentModel(context), kind, args[0]!, args[1]!, stringOption(options, "selector") ? { selector: stringOption(options, "selector")! } : {}),
+        () => [inspectCommand(kind, args[1]!)],
+      );
+    },
+  };
+}
+
+const REFACTOR_KINDS: ReadonlyArray<readonly [RefactorKind, string, boolean]> = [
+  ["component", "Component", true],
+  ["page", "Page", true],
+  ["abstract-component", "Abstract Component", true],
+  ["behavior", "Behavior", true],
+  ["partial", "Partial View", true],
+  ["service", "Service", true],
+  ["pipe", "Pipe", true],
+  ["guard", "Guard", true],
+  ["model", "Model", true],
+  ["module", "Module", false],
+  ["router", "Router", false],
+];
+
+const REFACTOR_COMMANDS: CommandSpec[] = REFACTOR_KINDS.flatMap(([kind, noun, removable]) => [
+  referencesCommand(kind, noun),
+  ...(removable ? [removeCommand(kind, noun)] : []),
+  renameCommand(kind, noun),
+]);
+
 // ---- repairs --------------------------------------------------------------------
 
 const repairList: CommandSpec = {
@@ -477,6 +625,31 @@ const testRelevant: CommandSpec = {
   },
 };
 
+const testCreate: CommandSpec = {
+  id: "test.create",
+  summary: "Write a starting test next to a Component, Page, Service, Pipe, or Guard: a passing smoke test plus it.todo entries for its inputs, outputs, and methods.",
+  arguments: [{ name: "entity", description: "Class name; the kind suffix is optional." }],
+  options: [DRY_RUN],
+  output: ACTION_OUTPUT,
+  sideEffects: `Creates <source>.spec.ts (never overwrites), then re-analyzes and writes ${INDEX_PATH}. With --dry-run, writes nothing.`,
+  related: ["test.list", "test.relevant", "docs.show"],
+  run(context, args, options) {
+    const runner = testRunner(context.root);
+    if (!runner) {
+      throw new CommandError("NO_TEST_RUNNER", "No vitest or jest dependency found in package.json.", {}, ["npm install -D vitest jsdom"]);
+    }
+    return runAction(
+      context,
+      options,
+      () => planTestCreate(context.root, currentModel(context), args[0]!, runner),
+      (plan) => {
+        const file = plan.changes[0]?.file;
+        return [file ? (runner === "vitest" ? `npx vitest run ${file}` : `npx jest ${file}`) : "mds test list", "mds docs show testing"];
+      },
+    );
+  },
+};
+
 const testList: CommandSpec = {
   id: "test.list",
   summary: "List test files and the entities each imports.",
@@ -491,6 +664,167 @@ const testList: CommandSpec = {
       ? tests.map((test) => `${test.file}\n  ${test.imports.length ? test.imports.map(displayName).join(", ") : "(imports no entities)"}`).join("\n")
       : "No test files (*.spec.ts, *.test.ts) found.";
     return { result: { tests }, text, next: tests[0]?.imports[0] ? [`mds test relevant ${tests[0].imports[0]}`] : [] };
+  },
+};
+
+const testCoverageCommand: CommandSpec = {
+  id: "test.coverage",
+  summary: "Show which Components, Pages, Services, Pipes, Guards, and Behaviors have tests: imported by a test, reached only through tests of their dependents, or not tested. Coverage by entity, not by line.",
+  arguments: [],
+  options: [{ name: "untested", type: "boolean", description: "Only entities no test reaches." }],
+  output: "{ entities: Array<{ id, status: 'direct' | 'indirect' | 'none', tests: string[], indirect: string[] }>, summary: { direct, indirect, none } }",
+  sideEffects: `May write ${INDEX_PATH} when the index is missing or stale.`,
+  related: ["test.create", "test.relevant", "test.run"],
+  run(context, _args, options) {
+    const all = testCoverage(currentModel(context));
+    const summary = { direct: 0, indirect: 0, none: 0 };
+    for (const entry of all) summary[entry.status]++;
+    const entities = options["untested"] === true ? all.filter((entry) => entry.status === "none") : all;
+    const section = (status: "none" | "indirect" | "direct", title: string, detail: (entry: (typeof all)[number]) => string) => {
+      const inSection = entities.filter((entry) => entry.status === status);
+      return inSection.length ? ["", `${title} (${inSection.length}):`, ...inSection.map((entry) => `  ${entry.id}${detail(entry)}`)] : [];
+    };
+    const text = [
+      `Tests by entity: ${summary.direct} tested directly, ${summary.indirect} only through dependents, ${summary.none} not tested.`,
+      ...section("none", "Not tested", () => ""),
+      ...section("indirect", "Only through tests of dependents", (entry) => `  (${entry.indirect.slice(0, 2).join(", ")}${entry.indirect.length > 2 ? ", ..." : ""})`),
+      ...section("direct", "Tested", (entry) => `  (${entry.tests.join(", ")})`),
+    ].join("\n");
+    // `test create` writes tests for these kinds; Behaviors are tested through their owning Component.
+    const firstUntested = all.find((entry) => entry.status === "none" && /^(component|service|pipe|guard):/.test(entry.id));
+    return { result: { entities, summary }, text, next: firstUntested ? [`mds test create ${displayName(firstUntested.id)}`] : [] };
+  },
+};
+
+interface JestStyleReport {
+  readonly numTotalTests: number;
+  readonly numPassedTests: number;
+  readonly numFailedTests: number;
+  readonly numPendingTests?: number;
+  readonly numTodoTests?: number;
+  readonly testResults: ReadonlyArray<{
+    readonly name: string;
+    readonly status: string;
+    readonly message?: string;
+    readonly assertionResults: ReadonlyArray<{ readonly fullName: string; readonly status: string; readonly failureMessages?: readonly string[] }>;
+  }>;
+}
+
+/** The first lines of a failure message, without ANSI colors. */
+function shortFailure(message: string): string {
+  // eslint-disable-next-line no-control-regex
+  const lines = message
+    .replace(/\u001b\[[0-9;]*m/g, "")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    // Stack frames inside the test runner say nothing about the failure.
+    .filter((line) => line && !/^\s*at .*(node_modules|<anonymous>|node:internal)/.test(line) && !/^\s*at new Promise/.test(line));
+  return lines.slice(0, 6).join("\n");
+}
+
+const testRun: CommandSpec = {
+  id: "test.run",
+  summary: "Run tests with the project's test runner and report counts and failures: the tests relevant to an entity (as test relevant finds them), or every test.",
+  arguments: [],
+  options: [
+    { name: "for", type: "string", description: "Only the tests relevant to this entity, e.g. BookService or component:BookCard." },
+    { name: "direct", type: "boolean", description: "With --for: only tests that import the entity itself." },
+  ],
+  output: "{ command, passed: boolean, total, failed, skipped, failures: Array<{ file, test, message }>, files: string[] }",
+  sideEffects: "Runs the project's tests (Vitest or Jest), which may do anything the tests do. Writes nothing itself except a temporary report file, which it deletes.",
+  related: ["test.relevant", "test.coverage", "verify"],
+  run(context, _args, options) {
+    const runner = testRunner(context.root);
+    if (!runner) {
+      throw new CommandError("NO_TEST_RUNNER", "No vitest or jest dependency found in package.json.", {}, ["npm install -D vitest jsdom"]);
+    }
+    const target = stringOption(options, "for");
+    let files: string[] = [];
+    if (target) {
+      const model = currentModel(context);
+      const entity = resolveAnyEntity(model, target);
+      files = relevantTests(model, entity.id, { direct: options["direct"] === true }).map((test) => test.file);
+      if (files.length === 0) {
+        return { result: { command: null, passed: true, total: 0, failed: 0, skipped: 0, failures: [], files }, text: `No tests import ${entity.id} or anything that depends on it.`, next: [`mds test create ${entity.name}`] };
+      }
+    }
+    const reportDirectory = mkdtempSync(path.join(tmpdir(), "mds-test-"));
+    const reportFile = path.join(reportDirectory, "report.json");
+    const quoted = files.map((file) => JSON.stringify(file));
+    const runnerArgs = runner === "vitest" ? ["vitest", "run", ...quoted, "--reporter=json", `--outputFile=${JSON.stringify(reportFile)}`] : ["jest", ...quoted, "--json", `--outputFile=${JSON.stringify(reportFile)}`];
+    const command = `npx ${[runner === "vitest" ? "vitest run" : "jest", ...files].join(" ")}`;
+    try {
+      const child = spawnSync(`npx ${runnerArgs.join(" ")}`, { cwd: context.root, shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      let report: JestStyleReport;
+      try {
+        report = JSON.parse(readFileSync(reportFile, "utf8")) as JestStyleReport;
+      } catch {
+        const output = `${child.stderr ?? ""}${child.stdout ?? ""}`.trim().split("\n").slice(-20).join("\n");
+        throw new CommandError("TEST_RUNNER_FAILED", `${runner} did not produce a report${child.error ? `: ${child.error.message}` : ""}.\n${output}`, { runner, exitCode: child.status }, [command]);
+      }
+      const failures: Array<{ file: string; test: string | null; message: string }> = [];
+      // Stack frames name absolute paths; project-relative ones are shorter and match the rest of mds.
+      const rootPrefixes = [context.root, context.root.split(path.sep).join("/")].map((prefix) => (prefix.endsWith("/") || prefix.endsWith("\\") ? prefix : `${prefix}${prefix.includes("/") ? "/" : path.sep}`));
+      const relativeMessage = (message: string) => rootPrefixes.reduce((text, prefix) => text.split(`file:///${prefix}`).join("").split(prefix).join(""), shortFailure(message));
+      for (const result of report.testResults) {
+        const file = path.relative(context.root, result.name).split(path.sep).join("/");
+        const failed = result.assertionResults.filter((assertion) => assertion.status === "failed");
+        for (const assertion of failed) {
+          failures.push({ file, test: assertion.fullName, message: relativeMessage((assertion.failureMessages ?? []).join("\n")) });
+        }
+        if (result.status === "failed" && failed.length === 0) {
+          failures.push({ file, test: null, message: relativeMessage(result.message ?? "The file failed to run.") });
+        }
+      }
+      const skipped = (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0);
+      const passed = failures.length === 0 && report.numFailedTests === 0;
+      const text = [
+        ...failures.flatMap((failure) => [`FAIL ${failure.file}${failure.test ? ` > ${failure.test}` : ""}`, ...failure.message.split("\n").map((line) => `  ${line}`), ""]),
+        `${passed ? "PASS" : "FAIL"}: ${report.numPassedTests} passed, ${report.numFailedTests} failed, ${skipped} skipped (${report.testResults.length} file(s))`,
+      ].join("\n");
+      return {
+        result: { command, passed, total: report.numTotalTests, failed: report.numFailedTests, skipped, failures, files },
+        text,
+        next: passed ? [] : failures.slice(0, 1).map((failure) => `npx ${runner === "vitest" ? "vitest run" : "jest"} ${failure.file}`),
+        exitCode: passed ? 0 : 1,
+      };
+    } finally {
+      rmSync(reportDirectory, { recursive: true, force: true });
+    }
+  },
+};
+
+const ruleList: CommandSpec = {
+  id: "rule.list",
+  summary: `List the project's architecture rules (from ${CONFIG_FILE}) and their current violations. mds verify reports violations as ARCHITECTURE_RULE.`,
+  arguments: [],
+  options: [],
+  output: "{ file: string | null, rules: Array<{ name, kind: 'imports' | 'injections' | 'colocation', description, severity, violations: number }>, problems: Diagnostic[] }",
+  sideEffects: `May write ${INDEX_PATH} when the index is missing or stale.`,
+  related: ["verify", "docs.show"],
+  run(context) {
+    const config = readArchitectureConfig(context.root);
+    const diagnostics = currentModel(context).diagnostics;
+    const rules = config.rules.map((rule) => ({
+      name: rule.name,
+      kind: "modules" in rule ? "imports" : "colocate" in rule ? "colocation" : "injections",
+      description: rule.description ?? null,
+      severity: rule.severity ?? "error",
+      violations: diagnostics.filter((diagnostic) => diagnostic.code === "ARCHITECTURE_RULE" && diagnostic.data?.["rule"] === rule.name).length,
+    }));
+    const text = !config.file
+      ? `No architecture rules: ${CONFIG_FILE} does not exist. See: mds docs show architecture-rules`
+      : [
+          `${rules.length} rule(s) in ${config.file}:`,
+          ...rules.map((rule) => `  ${rule.name.padEnd(28)} ${rule.kind.padEnd(11)} ${rule.violations ? `${rule.violations} violation(s)` : "ok"}${rule.description ? `  ${rule.description}` : ""}`),
+          ...config.diagnostics.map((diagnostic) => `  ${diagnostic.message}`),
+        ].join("\n");
+    const failing = rules.some((rule) => rule.violations > 0) || config.diagnostics.length > 0;
+    return {
+      result: { file: config.file, rules, problems: config.diagnostics },
+      text,
+      next: !config.file ? ["mds docs show architecture-rules"] : failing ? ["mds verify"] : [],
+    };
   },
 };
 
@@ -513,10 +847,16 @@ export const ACTION_COMMANDS: readonly CommandSpec[] = [
   moduleIncludePartial,
   moduleImport,
   moduleExport,
+  ...REFACTOR_COMMANDS,
   routeAdd,
   routeGuard,
+  routeRemove,
   repairList,
   repairApply,
+  testCreate,
   testRelevant,
   testList,
+  testCoverageCommand,
+  testRun,
+  ruleList,
 ];

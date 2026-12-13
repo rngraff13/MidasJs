@@ -112,7 +112,7 @@ export interface ExtractedFile {
   readonly importsCore: boolean;
 }
 
-const LIFECYCLE_METHODS = ["onInit", "onDestroy"];
+const LIFECYCLE_METHODS = ["onInit", "onChanges", "onDestroy"];
 
 export function locationOf(node: ts.Node, file: string): SourceLocation {
   const sourceFile = node.getSourceFile();

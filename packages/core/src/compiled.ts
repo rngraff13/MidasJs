@@ -28,6 +28,11 @@ export interface CompiledDefinition {
   readonly source?: string;
   /** Partial Views registered by a module, by name. */
   readonly partials?: Readonly<Record<string, CompiledPartial>>;
+  /**
+   * The scope id of the class's `styles`, which the compiler rewrote to match
+   * only this view: elements get `m-<id>`, the host element `mh-<id>`.
+   */
+  readonly styleScope?: string;
 }
 
 const definitions = new WeakMap<object, CompiledDefinition>();
@@ -45,10 +50,15 @@ export function compiledDefinition(type: object): CompiledDefinition | undefined
  * ancestor's (Abstract Components). Views are never merged.
  */
 export function resolveTemplate(type: object): TemplateFunction | undefined {
+  return resolveView(type)?.template;
+}
+
+/** The resolved view and the style scope that comes with it (styles follow the view). */
+export function resolveView(type: object): { readonly template: TemplateFunction; readonly styleScope: string | null } | undefined {
   for (let current: object | null = type; current && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
-    const template = definitions.get(current)?.template;
-    if (template) {
-      return template;
+    const definition = definitions.get(current);
+    if (definition?.template) {
+      return { template: definition.template, styleScope: definition.styleScope ?? null };
     }
   }
   return undefined;

@@ -135,25 +135,6 @@ button:disabled {
   margin: 16px 0 0;
 }
 
-.todos .row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.todos .row.done span {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-
-.todos label {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
 .counter + .counter,
 app-step-counter {
   display: block;
@@ -274,16 +255,6 @@ header {
 
 a {
   color: var(--accent);
-}
-
-.todos .row a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.todos .row.done a {
-  text-decoration: line-through;
-  color: var(--muted);
 }
 
 .detail-title.done {

@@ -5,6 +5,7 @@ import { CORE_MODULE, extractFile, stringListOption, stringOption, type Extracte
 import { behaviorViewViolations, bindTemplate } from "../template/binder.js";
 import { generateTemplateFunction } from "../template/codegen.js";
 import { parsePartial, partialNameOf } from "../template/partial.js";
+import { scopeIdOf } from "../styles/scope.js";
 
 export interface TransformResult {
   readonly code: string;
@@ -12,6 +13,9 @@ export interface TransformResult {
   /** View files read while compiling; the bundler should watch them. */
   readonly viewFiles: readonly string[];
 }
+
+/** The query that marks a styles import for scoping: `x.css?midas-scope=<id>`. */
+export const SCOPE_QUERY = "midas-scope";
 
 export interface TransformHost {
   readFile(fileName: string): string | undefined;
@@ -51,6 +55,7 @@ export function transformModule(code: string, fileName: string, host: TransformH
   const diagnostics: Diagnostic[] = extracted.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   const viewFiles: string[] = [];
   const definitions: string[] = [];
+  const styleImports: string[] = [];
 
   const source = options.recordSource ? [`source: ${JSON.stringify(fileName)}`] : [];
   for (const entity of extracted.classes) {
@@ -90,6 +95,20 @@ export function transformModule(code: string, fileName: string, host: TransformH
         parts.push(`template: ${template}`);
       }
     }
+    const styles = entity.kind === "component" || entity.kind === "abstract-component" || entity.kind === "behavior" ? stringOption(entity.options, "styles") : null;
+    if (styles) {
+      const stylesFile = path.resolve(path.dirname(fileName), styles);
+      if (host.readFile(stylesFile) === undefined) {
+        diagnostics.push({ code: "STYLES_NOT_FOUND", severity: "error", message: `Styles file '${stylesFile}' does not exist.`, entity: id });
+      } else if (!view) {
+        diagnostics.push({ code: "STYLES_WITHOUT_VIEW", severity: "error", message: `'${entity.name}' has styles but no view of its own; styles belong with the view they style.`, entity: id });
+      } else {
+        const scope = scopeIdOf(entity.name, stylesFile);
+        parts.push(`styleScope: ${JSON.stringify(scope)}`);
+        const relative = styles.startsWith(".") ? styles : `./${styles}`;
+        styleImports.push(`import ${JSON.stringify(`${relative}?${SCOPE_QUERY}=${scope}`)};`);
+      }
+    }
     definitions.push(`${DEFINE}(${entity.name}, { ${parts.join(", ")} });`);
   }
 
@@ -97,9 +116,9 @@ export function transformModule(code: string, fileName: string, host: TransformH
     throw new CompileError(diagnostics);
   }
 
-  const appended = definitions.length
-    ? `\nimport { defineCompiled as ${DEFINE} } from "${CORE_MODULE}/internal";\n${definitions.join("\n")}\n`
-    : "";
+  const appended =
+    (definitions.length ? `\nimport { defineCompiled as ${DEFINE} } from "${CORE_MODULE}/internal";\n${definitions.join("\n")}\n` : "") +
+    (styleImports.length ? `${styleImports.join("\n")}\n` : "");
   const output = ts.transpileModule(code + appended, {
     fileName,
     compilerOptions: {

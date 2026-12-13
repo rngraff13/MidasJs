@@ -2,11 +2,11 @@
 
 Create a Midas.js project.
 
-> **Beta.** Midas.js is in public beta (`0.1.0-beta`). APIs are settled but may still change before 0.1.0.
+> **Release candidate.** Midas.js is at `1.0.0-rc`: the public API is what 1.0 will ship. See the [versioning policy](https://rngraff13.github.io/MidasJs/reference/versioning).
 
 ```bash
-npm create midas@beta my-app
-npm create midas@beta my-site -- --template site
+npm create midas@next my-app
+npm create midas@next my-site -- --template site
 ```
 
 Then:

@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -20,7 +21,7 @@ export interface StaticOptions {
 }
 
 export interface StaticDiagnostic {
-  readonly code: string;
+  readonly code: DiagnosticCode;
   readonly severity: "error" | "warning";
   readonly message: string;
   readonly url?: string;
@@ -334,7 +335,7 @@ async function renderPage(input: RenderInput): Promise<RenderOutput> {
   const dom = new input.JSDOM(input.shell, { url: `http://midas.local${input.basePath}${url}`, pretendToBeVisual: true });
   const window = dom.window;
   const diagnostics: StaticDiagnostic[] = [];
-  const error = (code: string, message: string) => diagnostics.push({ code, severity: "error", message: `${label}: ${message}`, url });
+  const error = (code: DiagnosticCode, message: string) => diagnostics.push({ code, severity: "error", message: `${label}: ${message}`, url });
 
   const restore = installGlobals(window);
   const state = core.beginStaticRender();
@@ -456,7 +457,7 @@ function seoReport(pages: readonly RenderedPage[]): StaticDiagnostic[] {
     if (page.notFound) {
       continue;
     }
-    const warn = (code: string, message: string) => diagnostics.push({ code, severity: "warning", message: `${page.url}: ${message}`, url: page.url });
+    const warn = (code: DiagnosticCode, message: string) => diagnostics.push({ code, severity: "warning", message: `${page.url}: ${message}`, url: page.url });
     if (!page.title.trim()) {
       warn("SEO_MISSING_TITLE", "no <title>.");
     } else {

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mds --json envelope",
+  "description": "Every mds command prints one envelope with --json. Within schemaVersion 1, fields are only added, never renamed or removed.",
+  "type": "object",
+  "required": ["schemaVersion", "ok", "command", "diagnostics", "next"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "ok": { "type": "boolean", "description": "false when the command failed; see error." },
+    "command": { "type": ["string", "null"], "description": "The command id, e.g. component.inspect; null when no command matched." },
+    "result": { "description": "The command's result when ok is true. Its shape is documented by mds describe <command>." },
+    "error": {
+      "type": "object",
+      "description": "Present when ok is false.",
+      "required": ["code", "message", "details"],
+      "properties": {
+        "code": { "type": "string", "description": "A stable code from the error code reference (mds docs show error-codes)." },
+        "message": { "type": "string" },
+        "details": { "type": "object", "description": "Structured facts about the failure." }
+      }
+    },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "next": { "type": "array", "items": { "type": "string" }, "description": "Suggested follow-up commands." }
+  },
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "required": ["code", "severity", "message"],
+      "properties": {
+        "code": { "type": "string", "description": "A stable code from the error code reference." },
+        "severity": { "enum": ["error", "warning"] },
+        "message": { "type": "string" },
+        "location": {
+          "type": "object",
+          "required": ["file", "line", "column"],
+          "properties": {
+            "file": { "type": "string", "description": "Project-relative path." },
+            "line": { "type": "integer", "minimum": 1 },
+            "column": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "entity": { "type": "string", "description": "The entity concerned, e.g. component:BookCardComponent." },
+        "data": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    }
+  }
+}

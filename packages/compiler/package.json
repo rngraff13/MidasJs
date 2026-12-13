@@ -1,6 +1,6 @@
 {
   "name": "@midasjs/compiler",
-  "version": "0.1.0-beta.0",
+  "version": "1.0.0-rc.1",
   "description": "Midas.js compiler: source analysis, AOT templates, semantic model, and Vite plugin.",
   "license": "MIT",
   "keywords": [
@@ -44,7 +44,7 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "dependencies": {
-    "@midasjs/core": "0.1.0-beta.0",
+    "@midasjs/core": "1.0.0-rc.1",
     "typescript": "~6.0.3"
   },
   "peerDependencies": {
@@ -61,6 +61,6 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "beta"
+    "tag": "next"
   }
 }

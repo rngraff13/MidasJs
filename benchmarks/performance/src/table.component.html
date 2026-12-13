@@ -1,0 +1,10 @@
+<p class="summary">{{ rows.length }} rows</p>
+<table>
+  <tbody>
+    <tr *for="let row of rows" [class.selected]="row.id === selected">
+      <td>{{ row.id }}</td>
+      <td><button type="button" class="label" (click)="select(row)">{{ row.label }}</button></td>
+      <td><button type="button" class="remove" (click)="remove(row)">Remove</button></td>
+    </tr>
+  </tbody>
+</table>

@@ -1,12 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import type { CommandErrorCode } from "@midasjs/core/internal";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-/** One file an action creates or modifies. Paths are root-relative with `/` separators. */
+/** One file an action creates, modifies, or deletes. Paths are root-relative with `/` separators. */
 export interface FileChange {
   readonly file: string;
-  readonly kind: "create" | "modify";
+  readonly kind: "create" | "modify" | "delete";
   /** Content before the change (`null` for new files). */
   readonly before: string | null;
+  /** Content after the change (`""` for deleted files). */
   readonly after: string;
   /** What changed in this file, in architectural terms. */
   readonly descriptions: readonly string[];
@@ -25,7 +27,7 @@ export interface ActionPlan {
 export class ActionError extends Error {
   override readonly name = "ActionError";
   constructor(
-    readonly code: string,
+    readonly code: CommandErrorCode,
     message: string,
     readonly details: Readonly<Record<string, unknown>> = {},
     readonly next: readonly string[] = [],
@@ -37,6 +39,7 @@ export class ActionError extends Error {
 interface PendingFile {
   readonly before: string | null;
   text: string;
+  deleted: boolean;
   readonly descriptions: string[];
 }
 
@@ -60,13 +63,17 @@ export class Workspace {
   }
 
   exists(file: string): boolean {
-    return this.files.has(file) || existsSync(this.absolute(file));
+    const pending = this.files.get(file);
+    return pending ? !pending.deleted : existsSync(this.absolute(file));
   }
 
   read(file: string): string {
     const pending = this.files.get(file);
-    if (pending) {
+    if (pending && !pending.deleted) {
       return pending.text;
+    }
+    if (pending) {
+      throw new ActionError("FILE_NOT_FOUND", `'${file}' is deleted by this action.`, { file });
     }
     try {
       return readFileSync(this.absolute(file), "utf8");
@@ -79,7 +86,37 @@ export class Workspace {
     if (this.exists(file)) {
       throw new ActionError("FILE_EXISTS", `'${file}' already exists; actions never overwrite files.`, { file });
     }
-    this.files.set(file, { before: null, text, descriptions: [description] });
+    const pending = this.files.get(file);
+    if (pending) {
+      // Re-creating a file this action deleted: a modification of the original.
+      pending.text = text;
+      pending.deleted = false;
+      pending.descriptions.push(description);
+      return;
+    }
+    this.files.set(file, { before: null, text, deleted: false, descriptions: [description] });
+  }
+
+  /** Deletes a file. */
+  delete(file: string, description: string): void {
+    const before = this.read(file);
+    const pending = this.files.get(file);
+    if (pending) {
+      if (pending.before === null) {
+        this.files.delete(file);
+        return;
+      }
+      pending.deleted = true;
+      pending.descriptions.push(description);
+      return;
+    }
+    this.files.set(file, { before, text: "", deleted: true, descriptions: [description] });
+  }
+
+  /** Moves a file (a delete plus a create; `text` defaults to the current content). */
+  move(from: string, to: string, description: string, text = this.read(from)): void {
+    this.delete(from, description);
+    this.create(to, text, description);
   }
 
   /** Replaces a file's text. Unchanged text records nothing. */
@@ -94,16 +131,16 @@ export class Workspace {
     }
     const before = this.read(file);
     if (before !== text) {
-      this.files.set(file, { before, text, descriptions: [description] });
+      this.files.set(file, { before, text, deleted: false, descriptions: [description] });
     }
   }
 
   plan(summary: string): ActionPlan {
     const changes = [...this.files].map(([file, pending]): FileChange => ({
       file,
-      kind: pending.before === null ? "create" : "modify",
+      kind: pending.deleted ? "delete" : pending.before === null ? "create" : "modify",
       before: pending.before,
-      after: pending.text,
+      after: pending.deleted ? "" : pending.text,
       descriptions: pending.descriptions,
     }));
     return { summary, changes, entities: [...this.entities] };
@@ -117,12 +154,16 @@ export function applyPlan(root: string, plan: ActionPlan): void {
     if (change.kind === "create" && existsSync(file)) {
       throw new ActionError("FILE_EXISTS", `'${change.file}' was created by something else since the plan was made.`, { file: change.file });
     }
-    if (change.kind === "modify" && readFileSync(file, "utf8") !== change.before) {
+    if ((change.kind === "modify" || change.kind === "delete") && (!existsSync(file) || readFileSync(file, "utf8") !== change.before)) {
       throw new ActionError("FILE_CHANGED", `'${change.file}' changed since the plan was made; run the action again.`, { file: change.file });
     }
   }
   for (const change of plan.changes) {
     const file = path.resolve(root, change.file);
+    if (change.kind === "delete") {
+      rmSync(file);
+      continue;
+    }
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, change.after);
   }
@@ -131,8 +172,8 @@ export function applyPlan(root: string, plan: ActionPlan): void {
 /** A unified diff of one change, with two lines of context. */
 export function unifiedDiff(change: FileChange): string {
   const before = change.before === null ? [] : change.before.split("\n");
-  const after = change.after.split("\n");
-  const header = [`--- ${change.before === null ? "/dev/null" : `a/${change.file}`}`, `+++ b/${change.file}`];
+  const after = change.kind === "delete" ? [] : change.after.split("\n");
+  const header = [`--- ${change.before === null ? "/dev/null" : `a/${change.file}`}`, `+++ ${change.kind === "delete" ? "/dev/null" : `b/${change.file}`}`];
 
   // Longest common subsequence over lines (files edited by actions are small).
   const n = before.length;

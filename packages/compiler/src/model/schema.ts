@@ -106,6 +106,8 @@ export interface ModuleEntity extends EntityBase {
 interface ComponentLike extends EntityBase {
   /** Own view file, if declared. */
   readonly view: { readonly file: string } | null;
+  /** Own scoped styles file (`styles` option), if declared. */
+  readonly styles: { readonly file: string } | null;
   readonly inputs: readonly Member[];
   readonly outputs: readonly Member[];
   readonly dependencies: readonly Dependency[];
@@ -157,6 +159,8 @@ export interface BehaviorEntity extends EntityBase {
   readonly kind: "behavior";
   readonly module: EntityId | null;
   readonly view: { readonly file: string } | null;
+  /** Scoped styles file (`styles` option), if declared. */
+  readonly styles: { readonly file: string } | null;
   readonly dependencies: readonly Dependency[];
   /** Components that inject this Behavior. */
   readonly ownedBy: readonly EntityId[];

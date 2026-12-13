@@ -15,6 +15,17 @@ export interface ApplicationOptions {
 }
 
 const runtimes = new WeakMap<Application, Runtime>();
+const mounters = new WeakMap<Application, Mounter>();
+
+type Mounter = <T extends object>(component: Type<T>, container: Element, prepare: (host: ComponentHost<T>) => void) => ComponentRef<T>;
+
+/**
+ * @internal Mounts like `Application.mount`, calling `prepare` with the host
+ * before the first check (the testing API sets initial inputs this way).
+ */
+export function mountPrepared<T extends object>(application: Application, component: Type<T>, container: Element, prepare: (host: ComponentHost<T>) => void): ComponentRef<T> {
+  return mounters.get(application)!(component, container, prepare);
+}
 
 /** @internal The runtime behind an application (framework and build tooling only). */
 export function runtimeOf(application: Application): Runtime {
@@ -43,6 +54,7 @@ export class Application {
     staticRender?.applications.push(this);
     this.runtime.navigation = new Navigation(this.runtime, graph, options.routing);
     injector.provideValue(Navigation, this.runtime.navigation);
+    mounters.set(this, (component, container, prepare) => this.mountHost(component, container, prepare));
   }
 
   /** The root module this application was created with. */
@@ -66,11 +78,16 @@ export class Application {
    * performs the initial navigation (await `whenStable()` for it to finish).
    */
   mount<T extends object>(component: Type<T>, container: Element): ComponentRef<T> {
+    return this.mountHost(component, container, () => {});
+  }
+
+  private mountHost<T extends object>(component: Type<T>, container: Element, prepare: (host: ComponentHost<T>) => void): ComponentRef<T> {
     const { selector } = componentMetadata(component);
     this.runtime.navigation.useDocument(container.ownerDocument);
     const hostElement = container.ownerDocument.createElement(selector);
     container.appendChild(hostElement);
     const host = new ComponentHost(this.runtime, component, hostElement, null);
+    prepare(host);
     this.hosts.add(host);
     this.runtime.roots.add(host);
     this.runtime.detectChanges();

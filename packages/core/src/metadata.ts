@@ -46,6 +46,8 @@ export interface ComponentOptions {
   readonly selector: string;
   /** Path to the component's HTML view, relative to the component source file. */
   readonly view?: string;
+  /** Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. */
+  readonly styles?: string;
   /** Services scoped to each instance of this component. */
   readonly services?: readonly Token[];
 }
@@ -56,6 +58,8 @@ export interface PageOptions {
   readonly selector?: string;
   /** Path to the page's HTML view, relative to the page source file. */
   readonly view?: string;
+  /** Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. */
+  readonly styles?: string;
   /** Services scoped to each instance of this page. */
   readonly services?: readonly Token[];
 }
@@ -78,11 +82,15 @@ export interface PipeMetadata {
 export interface AbstractComponentOptions {
   /** Default view for concrete subclasses that do not declare their own. */
   readonly view?: string;
+  /** Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. */
+  readonly styles?: string;
 }
 
 export interface BehaviorOptions {
   /** Path to the Behavior's HTML view, placed with `<behavior [use]="...">`. */
   readonly view?: string;
+  /** Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. */
+  readonly styles?: string;
 }
 
 const KIND = Symbol("midas.kind");

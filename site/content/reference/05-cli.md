@@ -21,7 +21,7 @@ With `--json`, every command prints `{ ok, command, result, diagnostics, next }`
 
 ### mds guide
 
-How to work on this project through the AUI: a step-by-step workflow, the commands for each step, and a current project summary. Start here.
+How to work on this project with mds: a step-by-step workflow, the commands for each step, and a current project summary. Start here.
 
 ```bash
 mds guide [--refresh]
@@ -31,7 +31,7 @@ mds guide [--refresh]
 |---|---|
 | `--refresh` | Re-analyze source even if the index is fresh. Stale indexes are always re-analyzed. |
 
-Output (`--json` result): `{ project: { rootModule, mounted, entities, pages, routes, diagnostics, tests } | null, workflow: string[], commands: Record<'understand' | 'create' | 'wire' | 'check' | 'test', string[]> }`
+Output (`--json` result): `{ project: { rootModule, mounted, entities, pages, routes, diagnostics, tests } | null, docs: string, workflow: string[], commands: Record<'learn' | 'understand' | 'create' | 'change' | 'wire' | 'check' | 'test', string[]> }`
 
 Side effects: May write .midas/index.json when the index is missing or stale.
 
@@ -68,7 +68,7 @@ Side effects: none
 Check TypeScript, templates, and framework architecture rules, for the whole project or one area. Exits non-zero on errors.
 
 ```bash
-mds verify [--refresh] [--for <value>] [--module <value>]
+mds verify [--refresh] [--for <value>] [--module <value>] [--changed] [--since <value>]
 ```
 
 | Option | Description |
@@ -76,10 +76,62 @@ mds verify [--refresh] [--for <value>] [--module <value>]
 | `--refresh` | Re-analyze source even if the index is fresh. Stale indexes are always re-analyzed. |
 | `--for <value>` | Only diagnostics about this entity and its files, e.g. component:UserEditor or UserEditor. |
 | `--module <value>` | Only diagnostics about this module and everything it declares or registers. |
+| `--changed` | Only diagnostics about files changed in git (staged, unstaged, and untracked), the entities they define, and those entities' direct dependents. |
+| `--since <value>` | With --changed: compare against this git ref instead of HEAD (implies --changed), e.g. main. |
 
 Output (`--json` result): `{ passed: boolean, errors: number, warnings: number, scope: string, index }`
 
 Side effects: May write .midas/index.json when the index is missing or stale.
+
+## docs
+
+### mds docs list
+
+List the documentation pages (guide and reference) for this version of Midas. Start with 'mds docs show essentials'.
+
+```bash
+mds docs list
+```
+
+Output (`--json` result): `{ start: string, pages: Array<{ kind: 'guide' | 'reference', topic, title, summary, command }> }`
+
+Side effects: none
+
+### mds docs show
+
+Print a documentation page as Markdown, or one of its sections. 'essentials' covers the syntax and APIs needed to start.
+
+```bash
+mds docs show <topic> [--section <value>]
+```
+
+| Argument | Description |
+|---|---|
+| `topic` | Page topic from 'mds docs list', e.g. essentials, routing, template-syntax. |
+
+| Option | Description |
+|---|---|
+| `--section <value>` | Show only this section: its anchor (route-parameters) or words from its heading. |
+
+Output (`--json` result): `{ kind, topic, title, summary, section: string | null, sections: Array<{ heading, anchor }>, markdown }`
+
+Side effects: none
+
+### mds docs search
+
+Find documentation sections that contain every word of a query, e.g. mds docs search "route parameter".
+
+```bash
+mds docs search <query>
+```
+
+| Argument | Description |
+|---|---|
+| `query` | Words to look for; quote several words. |
+
+Output (`--json` result): `{ query, hits: Array<{ topic, title, heading, snippet, command }> }`
+
+Side effects: none
 
 ## project
 
@@ -88,7 +140,7 @@ Side effects: May write .midas/index.json when the index is missing or stale.
 Create a new Midas project from a template, including AGENTS.md so coding agents know to use mds.
 
 ```bash
-mds project create <name> [--template <value>] [--dir <value>] [--dry-run]
+mds project create <name> [--template <value>] [--dir <value>] [--minimal] [--dry-run]
 ```
 
 | Argument | Description |
@@ -99,9 +151,10 @@ mds project create <name> [--template <value>] [--dir <value>] [--dry-run]
 |---|---|
 | `--template <value>` | Template: 'app' (A single-page application: routed Pages, a Service, and a test.); 'site' (A static, SEO-friendly site: Pages rendered to HTML at build time, head() metadata, a sitemap, and a test.) Default 'app'. |
 | `--dir <value>` | Directory to create, relative to the current directory. Defaults to the name. |
+| `--minimal` | Start bare: a root Component, a home page, and a not-found page; no example Service, test, or About page. |
 | `--dry-run` | List the files that would be created without writing anything. |
 
-Output (`--json` result): `{ name, template, directory, dryRun, files: string[], next: string[] }`
+Output (`--json` result): `{ name, template, minimal, directory, dryRun, files: string[], next: string[] }`
 
 Side effects: Creates a new directory with the project's files. Never writes into a non-empty directory. Does not install dependencies.
 
@@ -165,9 +218,67 @@ mds component create <name> [--module <value>] [--dir <value>] [--selector <valu
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds component references
+
+List every place that uses a Component, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds component references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Component class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds component remove
+
+Remove a Component: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds component remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Component class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds component rename
+
+Rename a Component everywhere: class, references, files, and view usages.
+
+```bash
+mds component rename <name> <new-name> [--selector <value>] [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Component class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--selector <value>` | New selector. Default: follows the new name when the old selector followed the old name; otherwise unchanged. |
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## page
 
@@ -229,9 +340,66 @@ mds page create <name> [--module <value>] [--dir <value>] [--route <value>] [--s
 | `--view` | With --extends: create an own view instead of inheriting the base's. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds page references
+
+List every place that uses a Page, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds page references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Page class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds page remove
+
+Remove a Page: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds page remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Page class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds page rename
+
+Rename a Page everywhere: class, references, files, and view usages.
+
+```bash
+mds page rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Page class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## abstract-component
 
@@ -290,9 +458,66 @@ mds abstract-component create <name> [--dir <value>] [--module <value>] [--no-vi
 | `--no-view` | Do not create a view. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds abstract-component references
+
+List every place that uses a Abstract Component, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds abstract-component references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Abstract Component class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds abstract-component remove
+
+Remove a Abstract Component: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds abstract-component remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Abstract Component class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds abstract-component rename
+
+Rename a Abstract Component everywhere: class, references, files, and view usages.
+
+```bash
+mds abstract-component rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Abstract Component class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## behavior
 
@@ -351,9 +576,66 @@ mds behavior create <name> [--module <value>] [--dir <value>] [--no-view] [--dry
 | `--no-view` | Do not create a view. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds behavior references
+
+List every place that uses a Behavior, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds behavior references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Behavior class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds behavior remove
+
+Remove a Behavior: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds behavior remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Behavior class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds behavior rename
+
+Rename a Behavior everywhere: class, references, files, and view usages.
+
+```bash
+mds behavior rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Behavior class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## partial
 
@@ -412,9 +694,66 @@ mds partial create <name> [--module <value>] [--dir <value>] [--export] [--dry-r
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds partial references
+
+List every place that uses a Partial View, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds partial references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Partial name (e.g. user-card). |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds partial remove
+
+Remove a Partial View: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds partial remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Partial name (e.g. user-card). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds partial rename
+
+Rename a Partial View everywhere: class, references, files, and view usages.
+
+```bash
+mds partial rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current partial name. |
+| `new-name` | New kebab-case partial name. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## module
 
@@ -475,7 +814,7 @@ mds module create <name> [--dir <value>] [--imported-by <value>] [--route <value
 | `--static` | With --route: render the module's routes statically. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -497,7 +836,7 @@ mds module include-component <module> <component> [--export] [--dry-run]
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -518,7 +857,7 @@ mds module include-service <module> <service> [--dry-run]
 |---|---|
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -540,7 +879,7 @@ mds module include-pipe <module> <pipe> [--export] [--dry-run]
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -562,7 +901,7 @@ mds module include-behavior <module> <behavior> [--export] [--dry-run]
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -584,7 +923,7 @@ mds module include-partial <module> <file> [--export] [--dry-run]
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -605,7 +944,7 @@ mds module import <module> <imported> [--dry-run]
 |---|---|
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -626,9 +965,46 @@ mds module export <module> <entity> [--dry-run]
 |---|---|
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds module references
+
+List every place that uses a Module, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds module references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Module class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds module rename
+
+Rename a Module everywhere: class, references, files, and view usages.
+
+```bash
+mds module rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Module class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## service
 
@@ -686,9 +1062,66 @@ mds service create <name> [--module <value>] [--dir <value>] [--dry-run]
 | `--dir <value>` | Directory for new files, relative to the project root. Defaults to the module's directory. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds service references
+
+List every place that uses a Service, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds service references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Service class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds service remove
+
+Remove a Service: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds service remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Service class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds service rename
+
+Rename a Service everywhere: class, references, files, and view usages.
+
+```bash
+mds service rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Service class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## router
 
@@ -746,9 +1179,46 @@ mds router create <name> [--module <value>] [--dir <value>] [--dry-run]
 | `--dir <value>` | Directory for new files, relative to the project root. Defaults to the module's directory. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds router references
+
+List every place that uses a Router, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds router references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Router class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds router rename
+
+Rename a Router everywhere: class, references, files, and view usages.
+
+```bash
+mds router rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Router class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## guard
 
@@ -806,9 +1276,66 @@ mds guard create <name> [--dir <value>] [--module <value>] [--dry-run]
 | `--module <value>` | Put the files in this module's directory (the entity is not registered). |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds guard references
+
+List every place that uses a Guard, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds guard references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Guard class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds guard remove
+
+Remove a Guard: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds guard remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Guard class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds guard rename
+
+Rename a Guard everywhere: class, references, files, and view usages.
+
+```bash
+mds guard rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Guard class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## pipe
 
@@ -867,9 +1394,66 @@ mds pipe create <name> [--module <value>] [--dir <value>] [--export] [--dry-run]
 | `--export` | Also add the entity to the module's exports. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds pipe references
+
+List every place that uses a Pipe, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds pipe references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Pipe class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds pipe remove
+
+Remove a Pipe: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds pipe remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Pipe class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds pipe rename
+
+Rename a Pipe everywhere: class, references, files, and view usages.
+
+```bash
+mds pipe rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Pipe class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## model
 
@@ -928,9 +1512,66 @@ mds model create <name> [--dir <value>] [--module <value>] [--interface] [--dry-
 | `--interface` | Declare an interface instead of a class. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds model references
+
+List every place that uses a Model, with file and line: views, routes, registrations, imports, injections, tests, and other code.
+
+```bash
+mds model references <name>
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Model class name; the kind suffix is optional. |
+
+Output (`--json` result): `{ entity, references: Array<{ kind: 'import' | 'registration' | 'injection' | 'view' | 'route' | 'extends' | 'test' | 'code', file, line, column, text }>, counts: Record<kind, number> }`
+
+Side effects: None, unless the index is missing or stale (then writes .midas/index.json).
+
+### mds model remove
+
+Remove a Model: unregister it and delete its files. Refuses while it is still used, listing each use.
+
+```bash
+mds model remove <name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Model class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Unregisters the entity from modules and component services, deletes its source, view, styles, and colocated .spec.ts file, then re-analyzes and writes the index. Refuses (ENTITY_IN_USE) while anything else uses it. With --dry-run, writes nothing.
+
+### mds model rename
+
+Rename a Model everywhere: class, references, files, and view usages.
+
+```bash
+mds model rename <name> <new-name> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `name` | Current Model class name; the kind suffix is optional. |
+| `new-name` | New PascalCase class name, including any kind suffix (e.g. TaskItemComponent). |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Renames the class and every reference (TypeScript language service), moves files named after it and updates their imports, and updates selectors, pipe names, or partial elements in views; then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## application
 
@@ -1008,7 +1649,7 @@ mds route add <path> <target> [--router <value>] [--parent <value>] [--static] [
 | `--static` | Render the route as static HTML at build time. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
@@ -1029,9 +1670,29 @@ mds route guard <route> <guard> [--dry-run]
 |---|---|
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
+
+### mds route remove
+
+Remove a route (and its child routes) from its router. The routed Page or Component is kept.
+
+```bash
+mds route remove <route> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `route` | The route, by full path (e.g. /pricing) or by the component it renders. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Edits the router's source, then re-analyzes and writes the index. With --dry-run, writes nothing.
 
 ## repair
 
@@ -1061,11 +1722,31 @@ mds repair apply [--code <value>] [--entity <value>] [--dry-run]
 | `--entity <value>` | Only repairs for this entity, e.g. component:UserEditor or UserEditor. |
 | `--dry-run` | Show the planned changes as a diff without writing anything. |
 
-Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify', descriptions }>, diff?: string, verification?: { errors, warnings }, repairs }`
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings }, repairs }`
 
 Side effects: Writes source files (never overwrites existing files), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
 ## test
+
+### mds test create
+
+Write a starting test next to a Component, Page, Service, Pipe, or Guard: a passing smoke test plus it.todo entries for its inputs, outputs, and methods.
+
+```bash
+mds test create <entity> [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `entity` | Class name; the kind suffix is optional. |
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Show the planned changes as a diff without writing anything. |
+
+Output (`--json` result): `{ summary, dryRun, changes: Array<{ file, kind: 'create' | 'modify' | 'delete', descriptions }>, diff?: string, verification?: { errors, warnings } }`
+
+Side effects: Creates <source>.spec.ts (never overwrites), then re-analyzes and writes .midas/index.json. With --dry-run, writes nothing.
 
 ### mds test relevant
 
@@ -1096,6 +1777,53 @@ mds test list
 ```
 
 Output (`--json` result): `{ tests: Array<{ file, imports: EntityId[] }> }`
+
+Side effects: May write .midas/index.json when the index is missing or stale.
+
+### mds test coverage
+
+Show which Components, Pages, Services, Pipes, Guards, and Behaviors have tests: imported by a test, reached only through tests of their dependents, or not tested. Coverage by entity, not by line.
+
+```bash
+mds test coverage [--untested]
+```
+
+| Option | Description |
+|---|---|
+| `--untested` | Only entities no test reaches. |
+
+Output (`--json` result): `{ entities: Array<{ id, status: 'direct' | 'indirect' | 'none', tests: string[], indirect: string[] }>, summary: { direct, indirect, none } }`
+
+Side effects: May write .midas/index.json when the index is missing or stale.
+
+### mds test run
+
+Run tests with the project's test runner and report counts and failures: the tests relevant to an entity (as test relevant finds them), or every test.
+
+```bash
+mds test run [--for <value>] [--direct]
+```
+
+| Option | Description |
+|---|---|
+| `--for <value>` | Only the tests relevant to this entity, e.g. BookService or component:BookCard. |
+| `--direct` | With --for: only tests that import the entity itself. |
+
+Output (`--json` result): `{ command, passed: boolean, total, failed, skipped, failures: Array<{ file, test, message }>, files: string[] }`
+
+Side effects: Runs the project's tests (Vitest or Jest), which may do anything the tests do. Writes nothing itself except a temporary report file, which it deletes.
+
+## rule
+
+### mds rule list
+
+List the project's architecture rules (from midas.config.json) and their current violations. mds verify reports violations as ARCHITECTURE_RULE.
+
+```bash
+mds rule list
+```
+
+Output (`--json` result): `{ file: string | null, rules: Array<{ name, kind: 'imports' | 'injections' | 'colocation', description, severity, violations: number }>, problems: Diagnostic[] }`
 
 Side effects: May write .midas/index.json when the index is missing or stale.
 

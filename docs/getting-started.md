@@ -5,7 +5,7 @@ This guide builds a small application and introduces each part of Midas along th
 ## 1. Create a project
 
 ```bash
-npm create midas@beta my-app
+npm create midas@next my-app
 cd my-app
 npm install
 npm run dev
@@ -149,7 +149,7 @@ head(): HeadDefinition {
 }
 ```
 
-Static pages use their own layouts, or none. Interactive pieces become islands: `<signup-form island></signup-form>`. The `site` template (`npm create midas@beta my-site -- --template site`) starts from this setup.
+Static pages use their own layouts, or none. Interactive pieces become islands: `<signup-form island></signup-form>`. The `site` template (`npm create midas@next my-site -- --template site`) starts from this setup.
 
 ## 7. Checking your work
 

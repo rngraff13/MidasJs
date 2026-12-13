@@ -19,6 +19,8 @@ export interface HeadingBlock {
   kind: "heading";
   level: 2 | 3;
   text: string;
+  /** The heading's id, for links such as `/reference/error-codes#template-type`. */
+  anchor: string;
 }
 
 export interface ParagraphBlock {

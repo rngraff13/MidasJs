@@ -1,6 +1,7 @@
-import { resolveTemplate } from "../compiled.js";
+import { resolveView } from "../compiled.js";
 import { MidasError } from "../errors.js";
 import { EventEmitter } from "../event-emitter.js";
+import { Field } from "../forms.js";
 import { componentMetadata, kindOf, pipeMetadata } from "../metadata.js";
 import { BUILT_IN_PIPES, type PipeTransform } from "../pipes/built-in.js";
 import type { ModuleRecord } from "../module-graph.js";
@@ -46,6 +47,8 @@ interface Container {
 export class View {
   readonly rootNodes: Node[] = [];
   private readonly updates: Array<() => void> = [];
+  /** `[field]` updates: after containers, so `<option>`s from `*for` exist before a `<select>` is written. */
+  private readonly fieldUpdates: Array<() => void> = [];
   private readonly containers: Container[] = [];
   private readonly children: ComponentHost[] = [];
   private readonly cleanups: Array<() => void> = [];
@@ -56,11 +59,25 @@ export class View {
    * @param owner The Component whose injector and lifecycle this view belongs to.
    * @param scope The module whose scope resolves child elements: the owner's module,
    *   or the declaring module of a Behavior or Partial View.
+   * @param styleScope The scope id of the styles that apply to this view's elements, if any.
    */
   constructor(
     private readonly owner: ComponentHost,
     private readonly scope: ModuleRecord = owner.module,
-  ) {}
+    private readonly styleScope: string | null = null,
+  ) {
+    this.contentAttribute = styleScope ? `m-${styleScope}` : null;
+  }
+
+  /** Attribute marking elements of this view for its scoped styles. */
+  private readonly contentAttribute: string | null;
+
+  private scoped<E extends Element>(element: E): E {
+    if (this.contentAttribute) {
+      element.setAttribute(this.contentAttribute, "");
+    }
+    return element;
+  }
 
   private get document(): Document {
     return this.owner.hostElement.ownerDocument;
@@ -69,7 +86,7 @@ export class View {
   // ---- creation instructions -------------------------------------------
 
   element(parent: Element | null, tag: string, svg?: 1): Element {
-    const element = svg ? this.document.createElementNS(SVG_NAMESPACE, tag) : this.document.createElement(tag);
+    const element = this.scoped(svg ? this.document.createElementNS(SVG_NAMESPACE, tag) : this.document.createElement(tag));
     this.append(parent, element);
     return element;
   }
@@ -91,8 +108,83 @@ export class View {
   }
 
   bindProp(element: Element, name: string, read: () => unknown): void {
+    if (name === "value" && isChoice(element)) {
+      // `<option [value]>` and radio `[value]` keep the typed value for `[field]`.
+      this.bind(read, (value) => {
+        choiceValues.set(element, value);
+        (element as HTMLInputElement).value = value === null || value === undefined ? "" : String(value);
+      });
+      return;
+    }
     this.bind(read, (value) => {
       (element as unknown as Record<string, unknown>)[name] = value;
+    });
+  }
+
+  /**
+   * `[field]="..."` on `<input>`, `<textarea>`, or `<select>`: shows the Field's
+   * value, writes user input back (converted to the field's type), marks the
+   * Field touched on blur, and reflects `disabled` and `aria-invalid`.
+   */
+  bindField(element: Element, read: () => unknown): void {
+    const control = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    let field: Field<unknown> | null = null;
+    let shown: unknown = undefined;
+    let first = true;
+    const runtime = this.owner.runtime;
+    const kind = controlKind(control);
+    const update = () => {
+      if (!field) {
+        return;
+      }
+      const value = readControl(control, kind);
+      shown = value;
+      field.value = value;
+    };
+    const onInput = () => runtime.run(update);
+    const onBlur = () => runtime.run(() => field?.markTouched());
+    const event = kind === "text" ? "input" : "change";
+    control.addEventListener(event, onInput);
+    control.addEventListener("blur", onBlur);
+    this.cleanups.push(() => {
+      control.removeEventListener(event, onInput);
+      control.removeEventListener("blur", onBlur);
+    });
+    this.fieldUpdates.push(() => {
+      const next = read();
+      if (!(next instanceof Field)) {
+        throw new MidasError("FIELD_BINDING_NOT_FIELD", `[field] on <${control.tagName.toLowerCase()}> in the view of '${this.owner.type.name}' must be a Field.`, {
+          component: this.owner.type.name,
+          received: next === null ? "null" : typeof next,
+        });
+      }
+      if (next !== field) {
+        field = next;
+        first = true;
+      }
+      // Choices compare against the DOM: their options can change while the value stays the same.
+      const stale =
+        kind === "radio"
+          ? (control as HTMLInputElement).checked !== Object.is(choiceValue(control as HTMLInputElement), field.value)
+          : kind === "select" || kind === "select-multiple"
+            ? !sameValue(readControl(control, kind), field.value)
+            : !Object.is(field.value, shown);
+      if (first || stale) {
+        first = false;
+        shown = field.value;
+        writeControl(control, kind, field.value);
+      }
+      if (control.disabled !== field.disabled) {
+        control.disabled = field.disabled;
+      }
+      const invalid = field.touched && field.invalid;
+      if (invalid !== (control.getAttribute("aria-invalid") === "true")) {
+        if (invalid) {
+          control.setAttribute("aria-invalid", "true");
+        } else {
+          control.removeAttribute("aria-invalid");
+        }
+      }
     });
   }
 
@@ -153,7 +245,7 @@ export class View {
         { selector, component: this.owner.type.name, page: type.name },
       );
     }
-    const host = this.document.createElement(selector);
+    const host = this.scoped(this.document.createElement(selector));
     this.children.push(new ComponentHost(this.owner.runtime, type, host, this.owner.injector, { parent: this.owner }));
     this.append(parent, host);
     return host;
@@ -186,7 +278,7 @@ export class View {
     this.updates.push(() => {
       const show = Boolean(condition());
       if (show && !embedded) {
-        embedded = new View(this.owner, this.scope);
+        embedded = new View(this.owner, this.scope, this.styleScope);
         block(embedded);
         insertBefore(anchor, embedded.rootNodes);
       } else if (!show && embedded) {
@@ -228,7 +320,7 @@ export class View {
           return reused;
         }
         const locals: ForLocals = { item, index };
-        const view = new View(this.owner, this.scope);
+        const view = new View(this.owner, this.scope, this.styleScope);
         block(view, locals);
         return { view, locals };
       });
@@ -290,13 +382,14 @@ export class View {
       if (attachedBehaviors.has(next)) {
         throw new MidasError("BEHAVIOR_ALREADY_ATTACHED", `Behavior '${type.name}' is already placed in a view.`, { behavior: type.name });
       }
-      const template = resolveTemplate(type);
+      const resolved = resolveView(type);
+      const template = resolved?.template;
       if (!template) {
         throw new MidasError("BEHAVIOR_HAS_NO_VIEW", `Behavior '${type.name}' has no view to place.`, { behavior: type.name });
       }
       current = next;
       attachedBehaviors.add(next);
-      embedded = new View(this.owner, this.owner.runtime.graph.moduleOf(type));
+      embedded = new View(this.owner, this.owner.runtime.graph.moduleOf(type), resolved!.styleScope);
       template(embedded, next);
       insertBefore(anchor, embedded.rootNodes);
     });
@@ -317,7 +410,7 @@ export class View {
     this.append(parent, anchor);
     const inputs: Record<string, unknown> = {};
     const defaults = record.partial.defaults?.() ?? {};
-    const embedded = new View(this.owner, record.module);
+    const embedded = new View(this.owner, record.module, this.styleScope);
     record.partial.template(embedded, inputs);
     let inserted = false;
     this.updates.push(() => {
@@ -361,7 +454,7 @@ export class View {
       if (!activation) {
         return;
       }
-      const element = this.document.createElement(componentMetadata(activation.component).selector);
+      const element = this.scoped(this.document.createElement(componentMetadata(activation.component).selector));
       const host = new ComponentHost(runtime, activation.component, element, this.owner.injector, { parent: this.owner, routeDepth: depth });
       for (const [name, value] of Object.entries(activation.params)) {
         if (host.hasInput(name)) {
@@ -453,6 +546,9 @@ export class View {
     for (const container of this.containers) {
       container.check();
     }
+    for (const update of this.fieldUpdates) {
+      update();
+    }
     for (const child of this.children) {
       child.check();
     }
@@ -530,4 +626,83 @@ function toList(value: unknown): readonly unknown[] {
     return Array.from(value as Iterable<unknown>);
   }
   throw new MidasError("NOT_ITERABLE", "*for expression did not produce an iterable.", { value: typeof value });
+}
+
+// ---- [field] support ----------------------------------------------------
+
+/** Typed values of `<option [value]>` and radio `[value]`, by element. */
+const choiceValues = new WeakMap<Element, unknown>();
+
+type ControlKind = "text" | "number" | "checkbox" | "radio" | "select" | "select-multiple";
+
+function isChoice(element: Element): boolean {
+  return element.tagName === "OPTION" || (element.tagName === "INPUT" && (element as HTMLInputElement).type === "radio");
+}
+
+function choiceValue(element: HTMLOptionElement | HTMLInputElement): unknown {
+  return choiceValues.has(element) ? choiceValues.get(element) : element.value;
+}
+
+function controlKind(control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): ControlKind {
+  if (control.tagName === "SELECT") {
+    return (control as HTMLSelectElement).multiple ? "select-multiple" : "select";
+  }
+  if (control.tagName === "INPUT") {
+    const type = (control as HTMLInputElement).type;
+    if (type === "checkbox") return "checkbox";
+    if (type === "radio") return "radio";
+    if (type === "number" || type === "range") return "number";
+  }
+  return "text";
+}
+
+function readControl(control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, kind: ControlKind): unknown {
+  switch (kind) {
+    case "checkbox":
+      return (control as HTMLInputElement).checked;
+    case "number":
+      return control.value === "" ? null : Number(control.value);
+    case "radio":
+      return choiceValue(control as HTMLInputElement);
+    case "select": {
+      const select = control as HTMLSelectElement;
+      const option = select.selectedIndex < 0 ? undefined : select.options[select.selectedIndex];
+      return option ? choiceValue(option) : null;
+    }
+    case "select-multiple":
+      return [...(control as HTMLSelectElement).options].filter((option) => option.selected).map(choiceValue);
+    default:
+      return control.value;
+  }
+}
+
+function writeControl(control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, kind: ControlKind, value: unknown): void {
+  switch (kind) {
+    case "checkbox":
+      (control as HTMLInputElement).checked = value === true;
+      return;
+    case "radio":
+      (control as HTMLInputElement).checked = Object.is(choiceValue(control as HTMLInputElement), value);
+      return;
+    case "select":
+    case "select-multiple": {
+      const selected = kind === "select-multiple" && Array.isArray(value) ? value : [value];
+      for (const option of (control as HTMLSelectElement).options) {
+        option.selected = selected.some((item) => Object.is(choiceValue(option), item));
+      }
+      return;
+    }
+    case "number":
+      control.value = value === null || value === undefined || Number.isNaN(value) ? "" : String(value);
+      return;
+    default:
+      control.value = value === null || value === undefined ? "" : String(value);
+  }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
+  }
+  return Object.is(a, b);
 }

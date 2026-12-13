@@ -2,7 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 import { buildStaticSite, insideStaticBuild, type StaticDiagnostic, type StaticOptions } from "./static/prerender.js";
-import { transformModule } from "./transform/transform.js";
+import { scopeCss } from "./styles/scope.js";
+import { SCOPE_QUERY, transformModule } from "./transform/transform.js";
 
 export type { StaticOptions } from "./static/prerender.js";
 
@@ -52,6 +53,11 @@ export function midas(options: MidasPluginOptions = {}): Plugin {
     },
     transform(code, id, transformOptions) {
       const [fileName = "", query] = id.split("?");
+      // A Component's `styles` file: scope its rules before Vite's CSS pipeline runs.
+      const scope = query === undefined ? null : new URLSearchParams(query).get(SCOPE_QUERY);
+      if (scope) {
+        return { code: scopeCss(code, scope), map: null };
+      }
       // `?raw` (and similar) imports are file contents, not modules to compile.
       if (query !== undefined && /(^|&)(raw|url|inline)(&|$)/.test(query)) {
         return null;

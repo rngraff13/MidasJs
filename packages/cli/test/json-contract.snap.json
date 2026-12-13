@@ -1,0 +1,2184 @@
+{
+  "guide": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "commands": {
+        "change": [
+          "string"
+        ],
+        "check": [
+          "string"
+        ],
+        "create": [
+          "string"
+        ],
+        "learn": [
+          "string"
+        ],
+        "test": [
+          "string"
+        ],
+        "understand": [
+          "string"
+        ],
+        "wire": [
+          "string"
+        ]
+      },
+      "docs": "string",
+      "project": {
+        "diagnostics": {
+          "errors": "number",
+          "warnings": "number"
+        },
+        "entities": {
+          "behavior": "number",
+          "component": "number",
+          "guard": "number",
+          "model": "number",
+          "module": "number",
+          "partial": "number",
+          "pipe": "number",
+          "router": "number",
+          "service": "number"
+        },
+        "mounted": [
+          "string"
+        ],
+        "pages": "number",
+        "rootModule": "string",
+        "routes": {
+          "spa": "number",
+          "static": "number"
+        },
+        "tests": "number"
+      },
+      "workflow": [
+        "string"
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "capabilities": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "commands": [
+        {
+          "id": "string",
+          "summary": "string",
+          "usage": "string"
+        }
+      ],
+      "entities": {
+        "abstract-component": [
+          "string"
+        ],
+        "application": [
+          "string"
+        ],
+        "behavior": [
+          "string"
+        ],
+        "component": [
+          "string"
+        ],
+        "docs": [
+          "string"
+        ],
+        "guard": [
+          "string"
+        ],
+        "index": [
+          "string"
+        ],
+        "model": [
+          "string"
+        ],
+        "module": [
+          "string"
+        ],
+        "page": [
+          "string"
+        ],
+        "partial": [
+          "string"
+        ],
+        "pipe": [
+          "string"
+        ],
+        "project": [
+          "string"
+        ],
+        "repair": [
+          "string"
+        ],
+        "route": [
+          "string"
+        ],
+        "router": [
+          "string"
+        ],
+        "rule": [
+          "string"
+        ],
+        "service": [
+          "string"
+        ],
+        "test": [
+          "string"
+        ]
+      },
+      "globalOptions": [
+        {
+          "description": "string",
+          "name": "string",
+          "type": "string"
+        }
+      ],
+      "grammar": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "describe component.inspect": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "arguments": [
+        {
+          "description": "string",
+          "name": "string"
+        }
+      ],
+      "id": "string",
+      "options": [
+        {
+          "description": "string",
+          "name": "string",
+          "type": "string"
+        }
+      ],
+      "output": "string",
+      "related": [
+        "string"
+      ],
+      "sideEffects": "string",
+      "summary": "string",
+      "usage": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "docs list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "pages": [
+        {
+          "command": "string",
+          "kind": "string",
+          "summary": "string",
+          "title": "string",
+          "topic": "string"
+        }
+      ],
+      "start": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "docs show essentials --section Classes": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "kind": "string",
+      "markdown": "string",
+      "section": "string",
+      "sections": [
+        {
+          "anchor": "string",
+          "heading": "string"
+        }
+      ],
+      "summary": "string",
+      "title": "string",
+      "topic": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "docs search route guard": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "hits": [
+        {
+          "command": "string",
+          "heading": "string",
+          "snippet": "string",
+          "title": "string",
+          "topic": "string"
+        }
+      ],
+      "query": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "project create contract-app --dir ../new-app --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "directory": "string",
+      "dryRun": "boolean",
+      "files": [
+        "string"
+      ],
+      "minimal": "boolean",
+      "name": "string",
+      "next": [
+        "string"
+      ],
+      "template": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "application inspect": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "application": {
+        "entry": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "module": "string",
+        "roots": [
+          "string"
+        ]
+      },
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "router": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "component inspect BookCard": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "component": {
+        "base": "null",
+        "behaviors": [],
+        "dependencies": [],
+        "extends": "null",
+        "head": "boolean",
+        "id": "string",
+        "inputs": [
+          {
+            "name": "string",
+            "source": {
+              "column": "number",
+              "file": "string",
+              "line": "number"
+            },
+            "type": "string"
+          }
+        ],
+        "islands": [],
+        "kind": "string",
+        "lifecycle": [],
+        "module": "string",
+        "name": "string",
+        "outputs": [],
+        "page": "boolean",
+        "partials": [
+          "string"
+        ],
+        "pipes": [
+          "string"
+        ],
+        "renderedView": {
+          "file": "string"
+        },
+        "routes": [],
+        "selector": "string",
+        "services": [],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "staticPaths": "boolean",
+        "styles": "null",
+        "uses": [],
+        "view": {
+          "file": "string"
+        },
+        "viewInheritedFrom": "null"
+      },
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "usedBy": [
+        "string"
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "component list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "components": [
+        {
+          "id": "string",
+          "module": "null | string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "page inspect BookList": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "page": {
+        "base": "null",
+        "behaviors": [],
+        "dependencies": [
+          {
+            "parameter": "string",
+            "target": "string",
+            "type": "string"
+          }
+        ],
+        "extends": "null",
+        "head": "boolean",
+        "id": "string",
+        "inputs": [],
+        "islands": [],
+        "kind": "string",
+        "lifecycle": [],
+        "module": "string",
+        "name": "string",
+        "outputs": [],
+        "page": "boolean",
+        "partials": [],
+        "pipes": [],
+        "renderedView": {
+          "file": "string"
+        },
+        "routes": [
+          "string"
+        ],
+        "selector": "string",
+        "services": [],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "staticPaths": "boolean",
+        "styles": "null",
+        "uses": [
+          "string"
+        ],
+        "view": {
+          "file": "string"
+        },
+        "viewInheritedFrom": "null"
+      },
+      "routes": [
+        {
+          "component": "string",
+          "depth": "number",
+          "guards": [],
+          "lazyModules": [
+            "string"
+          ],
+          "loads": "null",
+          "path": "string",
+          "render": "string",
+          "router": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ],
+      "usedBy": []
+    },
+    "schemaVersion": "number"
+  },
+  "page list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "pages": [
+        {
+          "head": "boolean",
+          "id": "string",
+          "islands": [],
+          "module": "string",
+          "name": "string",
+          "routes": [
+            {
+              "path": "string",
+              "render": "string"
+            }
+          ],
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          },
+          "staticPaths": "boolean"
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "abstract-component list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "abstractComponents": [],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "behavior inspect ConfirmRemove": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "behavior": {
+        "dependencies": [],
+        "id": "string",
+        "kind": "string",
+        "module": "string",
+        "name": "string",
+        "ownedBy": [
+          "string"
+        ],
+        "pipes": [],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "styles": "null",
+        "uses": [],
+        "view": {
+          "file": "string"
+        }
+      },
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "behavior list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "behaviors": [
+        {
+          "id": "string",
+          "module": "null | string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "partial inspect status-badge": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "partial": {
+        "element": "string",
+        "id": "string",
+        "inputs": [
+          {
+            "default": "null",
+            "name": "string",
+            "type": "string"
+          }
+        ],
+        "kind": "string",
+        "module": "string",
+        "name": "string",
+        "pipes": [],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "uses": []
+      },
+      "usedBy": [
+        "string"
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "partial list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "partials": [
+        {
+          "id": "string",
+          "module": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "module inspect Books": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "importedBy": [],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "module": {
+        "behaviors": [
+          "string"
+        ],
+        "components": [
+          "string"
+        ],
+        "exports": [],
+        "id": "string",
+        "imports": [],
+        "kind": "string",
+        "loadedBy": [
+          "string"
+        ],
+        "name": "string",
+        "partials": [
+          "string"
+        ],
+        "pipes": [
+          "string"
+        ],
+        "router": "string",
+        "services": [
+          "string"
+        ],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        }
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "module list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "modules": [
+        {
+          "id": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "service inspect BookService": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "injectedBy": [
+        "string"
+      ],
+      "service": {
+        "dependencies": [],
+        "id": "string",
+        "kind": "string",
+        "name": "string",
+        "providedBy": [
+          "string"
+        ],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        }
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "service list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "services": [
+        {
+          "id": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "router inspect BooksRouter": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "router": {
+        "id": "string",
+        "kind": "string",
+        "module": "string",
+        "mountedAt": [
+          "string"
+        ],
+        "name": "string",
+        "routes": [
+          {
+            "children": [],
+            "component": "string",
+            "fullPath": "string",
+            "guards": [],
+            "lazy": "null",
+            "params": [
+              "string"
+            ],
+            "path": "string",
+            "render": "string",
+            "source": {
+              "column": "number",
+              "file": "string",
+              "line": "number"
+            }
+          }
+        ],
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        }
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "router list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "routers": [
+        {
+          "id": "string",
+          "module": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "guard inspect HasBooks": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "guard": {
+        "dependencies": [
+          {
+            "parameter": "string",
+            "target": "string",
+            "type": "string"
+          }
+        ],
+        "id": "string",
+        "kind": "string",
+        "name": "string",
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "usedBy": [
+          "string"
+        ]
+      },
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "guard list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "guards": [
+        {
+          "id": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "pipe inspect Stars": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "pipe": {
+        "dependencies": [],
+        "id": "string",
+        "kind": "string",
+        "module": "string",
+        "name": "string",
+        "pipeName": "string",
+        "pure": "boolean",
+        "signature": "string",
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "usedBy": [
+          "string"
+        ]
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "pipe list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "builtIns": [
+        "string"
+      ],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "pipes": [
+        {
+          "id": "string",
+          "module": "null | string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "model inspect Book": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "model": {
+        "fields": [
+          {
+            "name": "string",
+            "source": {
+              "column": "number",
+              "file": "string",
+              "line": "number"
+            },
+            "type": "string"
+          }
+        ],
+        "form": "string",
+        "id": "string",
+        "kind": "string",
+        "name": "string",
+        "source": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "usedBy": [
+          "string"
+        ]
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "model list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "models": [
+        {
+          "id": "string",
+          "name": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "route list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "routes": [
+        {
+          "component": "null | string",
+          "depth": "null | number",
+          "guards": [
+            "string"
+          ],
+          "lazyModules": [
+            "string"
+          ],
+          "loads": "null | string",
+          "path": "string",
+          "render": "string",
+          "router": "string",
+          "source": {
+            "column": "number",
+            "file": "string",
+            "line": "number"
+          }
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "route resolve /books/1": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "guards": [],
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "lazyModules": [
+        "string"
+      ],
+      "matched": "boolean",
+      "outlets": [
+        "string"
+      ],
+      "params": {
+        "id": "string"
+      },
+      "render": "string",
+      "steps": [
+        {
+          "component": "null | string",
+          "depth": "null | number",
+          "guards": [],
+          "loads": "null | string",
+          "params": {
+            "id?": "string"
+          },
+          "path": "string",
+          "router": "string"
+        }
+      ],
+      "url": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "component create BookTile --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "page create Reviews --module Books --route reviews --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "abstract-component create BaseCard --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "behavior create Expandable --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "partial create book-meta --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "service create ReviewService --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "pipe create Initials --module Books --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "model create Review --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module create Reviews --route reviews --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "router create ExtraRouter --module Extras --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "guard create IsAdmin --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module include-component Extras Loose --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module include-service Stats BookService --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module include-pipe Extras LoosePipe --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module include-behavior Extras LooseBehavior --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module include-partial Extras src/extras/loose.partial.html --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module import Stats Extras --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module export Books BookCard --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "component remove UnusedCard --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "component remove BookCard --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "error": {
+      "code": "string",
+      "details": {
+        "entity": "string",
+        "usages": [
+          {
+            "file": "string",
+            "line": "number",
+            "text": "string"
+          }
+        ]
+      },
+      "message": "string"
+    },
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "schemaVersion": "number"
+  },
+  "component rename BookCard BookTile --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "page remove Draft --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "page rename Stats Insights --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "behavior rename ConfirmRemove ConfirmDelete --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "partial rename status-badge book-status --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "service remove UnusedService --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "service rename BookService LibraryService --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "pipe rename Stars Rating --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "guard rename HasBooks HasAnyBooks --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "model rename Book Volume --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "module rename Stats Insights --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "router rename StatsRouter InsightsRouter --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "route add reviews BookList --router BooksRouter --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "route guard books HasBooks --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "route remove about --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "repair list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "repairs": [
+        {
+          "applicable": "boolean",
+          "code": "string",
+          "command": "string",
+          "description": "string",
+          "entity": "string"
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "repair apply --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "repairs": [
+        {
+          "applicable": "boolean",
+          "code": "string",
+          "command": "string",
+          "description": "string",
+          "entity": "string"
+        }
+      ],
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "test create BookCard --dry-run": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "changes": [
+        {
+          "descriptions": [
+            "string"
+          ],
+          "file": "string",
+          "kind": "string"
+        }
+      ],
+      "diff": "string",
+      "dryRun": "boolean",
+      "summary": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "test relevant BookService": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "entity": "string",
+      "run": "string",
+      "tests": [
+        {
+          "distance": "number",
+          "file": "string",
+          "via": []
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "test coverage": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "entities": [
+        {
+          "id": "string",
+          "indirect": [],
+          "status": "string",
+          "tests": [
+            "string"
+          ]
+        }
+      ],
+      "summary": {
+        "direct": "number",
+        "indirect": "number",
+        "none": "number"
+      }
+    },
+    "schemaVersion": "number"
+  },
+  "component references BookCard": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "counts": {
+        "import": "number",
+        "registration": "number",
+        "view": "number"
+      },
+      "entity": "string",
+      "references": [
+        {
+          "column": "number",
+          "file": "string",
+          "kind": "string",
+          "line": "number",
+          "text": "string"
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "service references BookService": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "counts": {
+        "import": "number",
+        "injection": "number",
+        "registration": "number",
+        "test": "number"
+      },
+      "entity": "string",
+      "references": [
+        {
+          "column": "number",
+          "file": "string",
+          "kind": "string",
+          "line": "number",
+          "text": "string"
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "rule list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "file": "null",
+      "problems": [],
+      "rules": []
+    },
+    "schemaVersion": "number"
+  },
+  "test list": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "tests": [
+        {
+          "file": "string",
+          "imports": [
+            "string"
+          ]
+        }
+      ]
+    },
+    "schemaVersion": "number"
+  },
+  "index status": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "added": [],
+      "changed": [],
+      "removed": [],
+      "state": "string"
+    },
+    "schemaVersion": "number"
+  },
+  "index refresh": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "entities": {
+        "abstract-component": "number",
+        "behavior": "number",
+        "component": "number",
+        "guard": "number",
+        "model": "number",
+        "module": "number",
+        "partial": "number",
+        "pipe": "number",
+        "router": "number",
+        "service": "number"
+      },
+      "errors": "number",
+      "path": "string",
+      "warnings": "number"
+    },
+    "schemaVersion": "number"
+  },
+  "verify": {
+    "command": "string",
+    "diagnostics": [
+      {
+        "code": "string",
+        "entity": "string",
+        "location": {
+          "column": "number",
+          "file": "string",
+          "line": "number"
+        },
+        "message": "string",
+        "severity": "string"
+      }
+    ],
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "result": {
+      "errors": "number",
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "passed": "boolean",
+      "scope": "string",
+      "warnings": "number"
+    },
+    "schemaVersion": "number"
+  },
+  "verify --for BookCard": {
+    "command": "string",
+    "diagnostics": [],
+    "next": [],
+    "ok": "boolean",
+    "result": {
+      "errors": "number",
+      "index": {
+        "refreshed": "boolean",
+        "state": "string"
+      },
+      "passed": "boolean",
+      "scope": "string",
+      "warnings": "number"
+    },
+    "schemaVersion": "number"
+  },
+  "widget explode": {
+    "command": "null",
+    "diagnostics": [],
+    "error": {
+      "code": "string",
+      "details": {
+        "argv": [
+          "string"
+        ]
+      },
+      "message": "string"
+    },
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "schemaVersion": "number"
+  },
+  "component inspect NoSuchThing": {
+    "command": "string",
+    "diagnostics": [],
+    "error": {
+      "code": "string",
+      "details": {
+        "kind": "string",
+        "name": "string",
+        "otherKinds": [],
+        "similar": []
+      },
+      "message": "string"
+    },
+    "next": [
+      "string"
+    ],
+    "ok": "boolean",
+    "schemaVersion": "number"
+  }
+}

@@ -237,7 +237,7 @@ export function addRoute(text: string, fileName: string, routerName: string, rou
 // ---- route objects, class members, and single options ------------------------
 
 /** The object literal that starts at a 1-based line and column (a route's source location). */
-function objectAt(file: ts.SourceFile, line: number, column: number): ts.ObjectLiteralExpression {
+export function objectAt(file: ts.SourceFile, line: number, column: number): ts.ObjectLiteralExpression {
   const position = file.getPositionOfLineAndCharacter(line - 1, column - 1);
   let found: ts.ObjectLiteralExpression | undefined;
   const visit = (node: ts.Node): void => {

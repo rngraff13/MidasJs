@@ -1,6 +1,6 @@
 # Contributing to Midas.js
 
-Thanks for your interest. Midas is in beta, so issues and focused pull requests are especially useful right now.
+Thanks for your interest. Midas is at its 1.0 release candidate, so issues and focused pull requests are especially useful right now.
 
 ## Setup
 

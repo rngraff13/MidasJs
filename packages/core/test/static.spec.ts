@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Application, componentMetadata, MidasError, Navigation, pageSelector } from "@midasjs/core";
+import { Application, MidasError, Navigation } from "@midasjs/core";
+import { componentMetadata, pageSelector } from "@midasjs/core/internal";
 import { beginStaticRender, bootIslands, endStaticRender, NOT_FOUND_URL, planStaticRoutes } from "@midasjs/core/internal";
 import {
   ArticlePage,

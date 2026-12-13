@@ -8,21 +8,21 @@ Applications are built from classes:
 - constructor dependency injection;
 - HTML views compiled ahead of time and type-checked against their classes.
 
-> **Beta.** Midas.js is in public beta (`0.1.0-beta`). APIs are settled but may still change before 0.1.0.
+> **Release candidate.** Midas.js is at `1.0.0-rc`: the public API is what 1.0 will ship. See the [versioning policy](https://rngraff13.github.io/MidasJs/reference/versioning).
 
 ## Get started
 
 The quickest start is a generated project:
 
 ```bash
-npm create midas@beta my-app
+npm create midas@next my-app
 ```
 
 To add Midas to an existing Vite project:
 
 ```bash
-npm install @midasjs/core@beta
-npm install --save-dev @midasjs/compiler@beta @midasjs/cli@beta vite
+npm install @midasjs/core@next
+npm install --save-dev @midasjs/compiler@next @midasjs/cli@next vite
 ```
 
 ## Example
@@ -63,7 +63,7 @@ Decorators:
 - `@Pipe`
 - `@Model`
 
-Also: dependency injection, change detection, routing with lazy modules, and head and SEO metadata.
+Also: dependency injection, change detection, routing with lazy modules, head and SEO metadata, scoped component styles, forms with typed field binding and validators, and a testing API (`@midasjs/core/testing`).
 
 ## Packages
 

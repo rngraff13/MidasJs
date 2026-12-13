@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm create midas@beta my-app -- --template site` runs this with ["my-app", "--template", "site"].
+// `npm create midas@next my-app -- --template site` runs this with ["my-app", "--template", "site"].
 import { readFileSync } from "node:fs";
 import { runCli } from "@midasjs/cli";
 
@@ -16,14 +16,14 @@ if (args[0] === "--version" || args[0] === "-v") {
     [
       "Create a Midas.js project.",
       "",
-      "  npm create midas@beta <name>",
-      "  npm create midas@beta <name> -- --template site",
+      "  npm create midas@next <name>",
+      "  npm create midas@next <name> -- --template site",
       "",
       "Templates:",
       "  app   A single-page application (default).",
       "  site  Static, SEO-friendly pages rendered at build time.",
       "",
-      "Options: --template <app|site>, --dir <directory>, --dry-run",
+      "Options: --template <app|site>, --minimal, --dir <directory>, --dry-run",
       "",
     ].join("\n"),
   );

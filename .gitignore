@@ -4,12 +4,22 @@ dist/
 coverage/
 .midas/
 .tmp/
+.tmp-*/
+*.vsix
+# Copied from packages/cli/schema by packages/vscode/build.mjs
+packages/vscode/schema/
 
 # Personal: kept locally, not part of the public repository
 .claude/
 /CLAUDE.md
 docs/decisions.md
 docs/design/
+/RELEASING.md
 
 # Benchmark output (transcripts include local paths)
 benchmarks/agent-apps/results/
+
+# Bundled into @midasjs/cli when packing (scripts/bundle-docs.mjs)
+packages/cli/docs/
+
+benchmarks/performance/results/

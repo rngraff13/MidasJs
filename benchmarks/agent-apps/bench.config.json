@@ -4,6 +4,7 @@
   "frameworks": ["midas", "react", "angular"],
   "trials": 3,
   "versions": {
+    "midas": "next",
     "createVite": "9",
     "react": "19",
     "reactRouter": "7",
@@ -13,16 +14,25 @@
   },
   "angularAiConfig": "claude",
   "agent": {
+    "name": "claude-code",
     "command": "claude",
     "args": [
       "-p",
       "--output-format", "stream-json",
       "--verbose",
       "--permission-mode", "acceptEdits",
+      "--tools", "Read,Edit,Write,Glob,Grep,Bash",
       "--allowedTools", "Read,Edit,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git:*),Bash(ls:*),Bash(cat:*)",
+      "--strict-mcp-config",
+      "--disable-slash-commands",
+      "--setting-sources", "project,local",
+      "--no-session-persistence",
       "--max-turns", "300"
     ],
-    "model": null,
+    "modelArgs": ["--model", "{model}"],
+    "versionArgs": ["--version"],
+    "transcript": "claude-code",
+    "model": "claude-opus-5-5",
     "timeoutMinutes": 90
   },
   "chrome": null

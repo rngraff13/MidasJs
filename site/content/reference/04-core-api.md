@@ -1,6 +1,6 @@
 ---
 title: Core API
-summary: Every export of @midasjs/core, generated from the source and its doc comments.
+summary: Every export of @midasjs/core and @midasjs/core/testing, generated from the source and its doc comments.
 ---
 
 This page is generated from `@midasjs/core`'s exports and their doc comments by `npm run docs:reference`. Imports come from `@midasjs/core`:
@@ -219,6 +219,44 @@ Called once, after the first inputs are set and before the view is first rendere
 |---|---|
 | `onInit(): void \| Promise<void>` |  |
 
+### OnChanges
+
+```ts
+interface OnChanges
+```
+
+Called when bound inputs change after initialization: once per check, with
+every changed input, before the view updates. The first values are seen in
+`onInit()`, so this never runs before it.
+
+| Member | Description |
+|---|---|
+| `onChanges(changes: InputChanges<this>): void` |  |
+
+### InputChanges
+
+```ts
+type InputChanges<T = Record<string, unknown>> = {
+  readonly [K in keyof T]?: InputChange<T[K]>;
+};
+```
+
+The inputs that changed in one check, keyed by input name. Type it with the
+Component (`InputChanges<this>`) to get each input's value type.
+
+### InputChange
+
+```ts
+interface InputChange<V>
+```
+
+One input's change, as passed to `onChanges()`.
+
+| Member | Description |
+|---|---|
+| `readonly previous: V` | The value before this change (`undefined` if the input had never been set). |
+| `readonly current: V` | The new value. |
+
 ### OnDestroy
 
 ```ts
@@ -246,10 +284,15 @@ Components and `fallback` for their declaring module's injector, so
 component-scoped services stay visible to descendants while components
 from lazily loaded modules still see their module's services.
 
+The framework creates injectors; applications and tests reach them through
+`Application.injector`.
+
 | Member | Description |
 |---|---|
+| `readonly parent: Injector \| null` | The enclosing injector (an ancestor Component's, or the application's), or `null` at the root. |
+| `readonly scope: string` | Readable scope name, e.g. `application` or `component:CounterComponent`. |
+| `readonly fallback: Injector \| null` | Consulted after the whole `parent` chain (a Component's module injector). |
 | `get<T>(token: Token<T>, requestedBy?: string): T` |  |
-| `instantiate<T>(type: Type<T>, requestedBy: string, createBehavior?: (behavior: Type) => unknown): T` | Constructs a class using this injector for its dependencies, without registering it. Behavior dependencies are only allowed when `createBehavior` is supplied, which only Component construction does. |
 
 ### MidasError
 
@@ -264,6 +307,8 @@ scopes involved so that both humans and agents can act on the failure.
 
 | Member | Description |
 |---|---|
+| `readonly code: RuntimeErrorCode` | A stable code, e.g. `SERVICE_NOT_REGISTERED`; the error code reference explains each one. |
+| `readonly details: Readonly<Record<string, unknown>>` | Structured context, such as the names involved. |
 | `readonly name: "MidasError"` |  |
 
 ## Routing
@@ -412,6 +457,104 @@ Document head metadata contributed by a root or routed Component through
 | `readonly meta?: Readonly<Record<string, string \| null \| undefined>> \| undefined` | Further meta tags. Keys containing `:` (`og:image`) are written as `property`, others as `name`. |
 | `readonly structuredData?: object \| readonly object[] \| null \| undefined` | JSON-LD objects, each written as `<script type="application/ld+json">`. |
 
+## Forms
+
+### Form
+
+```ts
+class Form<F extends FormFields>
+```
+
+A group of Fields with a typed value.
+
+| Member | Description |
+|---|---|
+| `readonly fields: F` | The Fields, by name, with their types: `form.fields.email`. |
+| `readonly validators: readonly Validator<FormValue<F>>[]` | Checks across fields (for example, two passwords match). |
+| `readonly value: FormValue<F>` | The current value of every field. |
+| `readonly errors: readonly string[]` | Form-level error messages (from the Form's own validators). |
+| `readonly error: string \| null` | The first form-level error, or `null`. |
+| `readonly valid: boolean` | `true` when every field and every form-level validator passes. |
+| `readonly invalid: boolean` | `true` when any field or form-level validator fails. |
+| `readonly dirty: boolean` | `true` when any field's value differs from its `initial`. |
+| `readonly touched: boolean` | `true` when any field is touched. |
+| `validate(): boolean` | Marks every field touched (so errors show) and returns whether the form is valid. |
+| `reset(values?: Partial<FormValue<F>>): void` | Resets every field, to `values` where given, otherwise to its `initial`. |
+| `patch(values: Partial<FormValue<F>>): void` | Sets the given field values without changing `initial` or `touched`. |
+
+### Field
+
+```ts
+class Field<T>
+```
+
+One form control's value and state. Bind it with `[field]` on `<input>`, `<textarea>`, or `<select>`.
+
+| Member | Description |
+|---|---|
+| `readonly validators: readonly Validator<NoInfer<T>>[]` | Checked in order; each returns an error message or `null`. |
+| `touched: boolean` | `true` once the user has left the control, or after `markTouched()` / `Form.validate()`. |
+| `disabled: boolean` | Disabled fields are skipped by validation and set `disabled` on their element. |
+| `value: T` | The current value. Assigning it updates the bound control on the next check. |
+| `readonly initial: T` | The value the field started with, or was last reset to. |
+| `readonly dirty: boolean` | `true` when the value differs from `initial`. |
+| `readonly errors: readonly string[]` | Every validator's error message for the current value. Empty when valid or disabled. |
+| `readonly error: string \| null` | The first error message, or `null` when valid. |
+| `readonly visibleError: string \| null` | The error to show the user: `error` once the field is touched, otherwise `null`. |
+| `readonly valid: boolean` | `true` when there are no errors. |
+| `readonly invalid: boolean` | `true` when there are errors. |
+| `markTouched(): void` | Marks the field touched, so `visibleError` shows its error. The `[field]` binding calls this on blur. |
+| `reset(value?: T): void` | Sets the value and `initial` (default: the current `initial`) and clears `touched`. |
+
+### Validators
+
+```ts
+class Validators
+```
+
+Built-in validators. Each takes an optional message. Apart from `required`,
+they accept empty values, so combine them with `required` when a value is needed.
+
+| Member | Description |
+|---|---|
+| `static required(message?: string): Validator<unknown>` | Fails for `null`, `undefined`, blank strings, `false` (an unchecked box), and empty arrays. |
+| `static minLength(length: number, message?: string): Validator<string \| null \| undefined>` |  |
+| `static maxLength(length: number, message?: string): Validator<string \| null \| undefined>` |  |
+| `static pattern(pattern: RegExp, message?: string): Validator<string \| null \| undefined>` | The whole value must match `pattern`. |
+| `static email(message?: string): Validator<string \| null \| undefined>` |  |
+| `static min(minimum: number, message?: string): Validator<number \| null \| undefined>` |  |
+| `static max(maximum: number, message?: string): Validator<number \| null \| undefined>` |  |
+
+### Validator
+
+```ts
+type Validator<T> = (value: T) => string | null;
+```
+
+Checks a value; returns an error message, or `null` when the value is valid.
+
+### FormFields
+
+```ts
+type FormFields = Record<string, Field<any>>;
+```
+
+### FormValue
+
+```ts
+type FormValue<F extends FormFields> = { [K in keyof F]: FieldValue<F[K]> };
+```
+
+The value object of a Form: one property per field.
+
+### FieldValue
+
+```ts
+type FieldValue<F> = F extends Field<infer T> ? T : never;
+```
+
+The value type of a Field.
+
 ## Pipes
 
 ### PipeTransform
@@ -530,15 +673,6 @@ class JsonPipe implements PipeTransform
 |---|---|
 | `transform(value: unknown, indent?: number): string` | Formats `value`; template arguments follow it in order. |
 
-### BUILT_IN_PIPES
-
-```ts
-const BUILT_IN_PIPES: ReadonlyMap<string, new () => PipeTransform>;
-```
-
-Pipes available in every view without registration. Their names are
-reserved: an application Pipe may not reuse them.
-
 ## Options
 
 ### ModuleOptions
@@ -568,6 +702,7 @@ interface ComponentOptions
 |---|---|
 | `readonly selector: string` | Element name used to place the component in a view. Must contain a hyphen. |
 | `readonly view?: string \| undefined` | Path to the component's HTML view, relative to the component source file. |
+| `readonly styles?: string \| undefined` | Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. |
 | `readonly services?: readonly Token[] \| undefined` | Services scoped to each instance of this component. |
 
 ### PageOptions
@@ -582,6 +717,7 @@ interface PageOptions
 |---|---|
 | `readonly selector?: string \| undefined` | Host element name. Defaults to the class name in kebab case (`PricingPage` -> `pricing-page`). |
 | `readonly view?: string \| undefined` | Path to the page's HTML view, relative to the page source file. |
+| `readonly styles?: string \| undefined` | Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. |
 | `readonly services?: readonly Token[] \| undefined` | Services scoped to each instance of this page. |
 
 ### AbstractComponentOptions
@@ -593,6 +729,7 @@ interface AbstractComponentOptions
 | Member | Description |
 |---|---|
 | `readonly view?: string \| undefined` | Default view for concrete subclasses that do not declare their own. |
+| `readonly styles?: string \| undefined` | Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. |
 
 ### BehaviorOptions
 
@@ -603,47 +740,19 @@ interface BehaviorOptions
 | Member | Description |
 |---|---|
 | `readonly view?: string \| undefined` | Path to the Behavior's HTML view, placed with `<behavior [use]="...">`. |
+| `readonly styles?: string \| undefined` | Path to a CSS file scoped to this view (`:host` styles the host element), relative to the source file. |
 
-## Advanced
+## Other types
 
-Metadata accessors and types used by tools and the framework itself.
+Types that appear in the signatures above.
 
-### ComponentMetadata
-
-```ts
-interface ComponentMetadata extends ComponentOptions
-```
-
-| Member | Description |
-|---|---|
-| `readonly page: boolean` | Declared with `@Page`: a navigation destination. |
-| `readonly inputs: readonly string[]` | Inputs, including those inherited from Abstract Components. |
-| `readonly outputs: readonly string[]` | Outputs, including those inherited from Abstract Components. |
-
-### EntityKind
+### RuntimeErrorCode
 
 ```ts
-type EntityKind = | "module"
-  | "component"
-  | "abstract-component"
-  | "behavior"
-  | "service"
-  | "router"
-  | "guard"
-  | "pipe"
-  | "model";
+type RuntimeErrorCode = CodesIn<"runtime">;
 ```
 
-### PipeMetadata
-
-```ts
-interface PipeMetadata
-```
-
-| Member | Description |
-|---|---|
-| `readonly name: string` |  |
-| `readonly pure: boolean` |  |
+Codes of `MidasError`, thrown in the browser, in tests, and while rendering static pages.
 
 ### Token
 
@@ -661,68 +770,109 @@ type Type<T = object> = new (...args: never[]) => T;
 
 A concrete class that can be constructed by the framework.
 
-### behaviorMetadata
+## Testing
+
+From `@midasjs/core/testing`; see [testing](/guide/testing).
 
 ```ts
-function behaviorMetadata(type: object): BehaviorOptions
+import { AppTester, ComponentTester } from "@midasjs/core/testing";
 ```
 
-### componentMetadata
+### ComponentTester
 
 ```ts
-function componentMetadata(type: object): ComponentMetadata
+class ComponentTester<T extends object> extends Tester
 ```
 
-### kindOf
+Mounts one Component with its module.
+
+| Member | Description |
+|---|---|
+| `readonly instance: T` | The Component instance. |
+| `readonly element: Element` | The Component's host element. |
+| `setInputs(inputs: Partial<T>): void` | Sets inputs as a parent binding would (so `onChanges()` runs), then updates the view. |
+
+### ComponentTesterOptions
 
 ```ts
-function kindOf(type: object): EntityKind | undefined
+interface ComponentTesterOptions<T extends object> extends TesterSetup
 ```
 
-The kind declared directly on this class. Kinds are not inherited.
+| Member | Description |
+|---|---|
+| `readonly module: Type` | A module that declares the Component, or imports a module that exports it. |
+| `readonly inputs?: Partial<T> \| undefined` | Initial input values, set before `onInit()`. |
 
-### moduleMetadata
+### AppTester
 
 ```ts
-function moduleMetadata(type: object): ModuleOptions
+class AppTester<T extends object = object> extends Tester
 ```
 
-### pageSelector
+Starts a whole application at a URL, with routing.
+
+| Member | Description |
+|---|---|
+| `static start<T extends object>(rootModule: Type, rootComponent: Type<T>, options?: AppTesterOptions): Promise<AppTester<T>>` | Starts the application at `options.url` and waits for the first navigation and its data. |
+| `readonly root: T` | The root Component instance. |
+| `readonly url: string` | The current app path, e.g. `/books/42`. |
+| `navigate(url: string): Promise<boolean>` | Navigates as the router would, then waits until the new page has settled. |
+
+### AppTesterOptions
 
 ```ts
-function pageSelector(className: string): string
+interface AppTesterOptions extends TesterSetup
 ```
 
-The selector derived for a `@Page` without an explicit one:
-`PricingPage` -> `pricing-page`, `FAQPage` -> `faq-page`, `About` -> `about-page`.
-Shared by the runtime and `@midasjs/compiler`, so both agree.
+| Member | Description |
+|---|---|
+| `readonly url?: string \| undefined` | The URL to start at. Defaults to `/`. |
+| `readonly routing?: RoutingOptions \| undefined` | Routing options, as for `new Application(...)`. |
 
-### partialName
+### Tester
 
 ```ts
-function partialName(path: string): string | null
+class Tester
 ```
 
-`./shared/user-card.partial.html` -> `user-card`; `null` when the file name is not a partial.
+Shared behavior of the testers: queries, user actions that update the view,
+and error reporting. Errors thrown by event handlers, lifecycle hooks, or
+navigation make the action (or `settle()`) that caused them throw.
 
-### pipeMetadata
+| Member | Description |
+|---|---|
+| `readonly app: Application` | The application under test. |
+| `readonly container: HTMLElement` | The element everything is rendered into; attached to `document.body`. |
+| `query<E extends Element = HTMLElement>(selector: string): E \| null` | The first element matching `selector`, or `null`. |
+| `get<E extends Element = HTMLElement>(selector: string): E` | The first element matching `selector`; throws when there is none. |
+| `queryAll<E extends Element = HTMLElement>(selector: string): E[]` | Every element matching `selector`. |
+| `text(selector?: string): string` | The trimmed text of the first element matching `selector`, or of everything rendered. |
+| `click(target: string \| Element): void` | Clicks the element (or the first match of a selector), then updates the view. |
+| `type(target: string \| Element, value: string): void` | Enters `value` into an `<input>`, `<textarea>`, or `<select>` as a user would (`input` then `change` events), then updates the view. |
+| `check(target: string \| Element, checked?: boolean): void` | Checks or unchecks a checkbox or radio button, then updates the view. |
+| `select(target: string \| Element, option: string \| number): void` | Chooses an option of a `<select>` by its visible text, its `value`, or its index, dispatches `change`, then updates the view. |
+| `dispatch(target: string \| Element, event: Event \| string): void` | Dispatches an event (an `Event`, or a name such as `"blur"`) on the element, then updates the view. |
+| `detectChanges(): void` | Checks the view for changes now. |
+| `settle(): Promise<void>` | Waits until pending work has finished (async lifecycle hooks, navigation, awaited promises) and the view is up to date. Await it after actions that start async work. |
+| `destroy(): void` | Destroys the application and removes the container. |
+
+### TesterSetup
 
 ```ts
-function pipeMetadata(type: object): PipeMetadata
+interface TesterSetup
 ```
 
-### pipeName
+Services for the application under test.
+
+| Member | Description |
+|---|---|
+| `readonly services?: readonly Type[] \| undefined` | Real services to register as the root module would, for example services that a lazily loaded module's Components get from the application. |
+| `readonly replace?: Replacements \| undefined` | Services to replace with fakes: `[[BookService, fakeBooks]]`. |
+
+### Replacements
 
 ```ts
-function pipeName(className: string): string
+type Replacements = ReadonlyArray<readonly [Token, object]>;
 ```
 
-The template name derived for a `@Pipe` without an explicit one:
-`CurrencyPipe` -> `currency`, `TimeAgoPipe` -> `timeAgo`, `URLEncodePipe` -> `urlEncode`.
-Shared by the runtime and `@midasjs/compiler`, so both agree.
-
-### routerMetadata
-
-```ts
-function routerMetadata(type: object): RouterOptions
-```
+`[Service, fake]` pairs. A fake replaces the service everywhere, registered or not.

@@ -1,3 +1,4 @@
+import type { DiagnosticCode } from "@midasjs/core/internal";
 import ts from "typescript";
 import type { Position } from "./ast.js";
 import { bindTemplate, type BoundNode, type BoundTemplate, type TemplateDiagnostic } from "./binder.js";
@@ -77,7 +78,7 @@ export function parsePartial(source: string): ParsedPartial {
   const diagnostics: TemplateDiagnostic[] = [];
   const inputs: PartialInput[] = [];
   const imports: PartialImport[] = [];
-  const error = (code: string, message: string, position: Position) => diagnostics.push({ code, message, position });
+  const error = (code: DiagnosticCode, message: string, position: Position) => diagnostics.push({ code, message, position });
   let sawPartialView = false;
   let headerEnd = 0;
 
@@ -139,7 +140,7 @@ export function parsePartial(source: string): ParsedPartial {
 function parseInput(
   rest: string,
   position: Position,
-  error: (code: string, message: string, position: Position) => void,
+  error: (code: DiagnosticCode, message: string, position: Position) => void,
 ): PartialInput | null {
   const file = ts.createSourceFile("partial-input.ts", `let ${rest};`, ts.ScriptTarget.Latest, true);
   const parseErrors = (file as unknown as { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics ?? [];
@@ -195,10 +196,10 @@ function checkPartialRules(
       }
       continue;
     }
-    if (node.events.length || node.twoWay.length || node.role === "behavior" || node.role === "outlet") {
+    if (node.events.length || node.twoWay.length || node.field || node.role === "behavior" || node.role === "outlet") {
       diagnostics.push({
         code: "PARTIAL_BINDING_NOT_ALLOWED",
-        message: "Partial Views are presentation only: event bindings, two-way bindings, <behavior>, and <router-outlet> are not allowed.",
+        message: "Partial Views are presentation only: event bindings, two-way and [field] bindings, <behavior>, and <router-outlet> are not allowed.",
         position: node.position,
       });
     }
